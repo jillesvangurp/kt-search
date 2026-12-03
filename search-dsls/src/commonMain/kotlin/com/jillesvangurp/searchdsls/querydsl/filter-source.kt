@@ -12,6 +12,11 @@ class SourceBuilder {
 
     fun excludes(vararg fields: KProperty<*>) = excludes(*fields.map { it.name }.toTypedArray())
     fun excludes(vararg fields: String) = sourceFilter.set("excludes", arrayOf(*fields))
+
+    /** Requests inclusion or exclusion of vector fields in Elasticsearch 9.2+ `_source`. */
+    fun excludeVectors(exclude: Boolean) {
+        sourceFilter["exclude_vectors"] = exclude
+    }
 }
 
 fun SearchDSL.filterSource(returnSource: Boolean) {
@@ -32,3 +37,7 @@ fun SearchDSL.filterSource(block: SourceBuilder.() -> Unit) {
     this["_source"] = builder.sourceFilter
 }
 
+/** Requests mapped fields, including vectors, in each hit's `fields` object. */
+fun SearchDSL.fields(vararg names: String) {
+    this["fields"] = names.toList()
+}

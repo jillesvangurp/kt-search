@@ -3,8 +3,10 @@ package documentation
 import com.jillesvangurp.kotlin4example.SourceRepository
 import documentation.manual.manualIndexMd
 import documentation.manual.manualPages
+import documentation.manual.knn.knnMd
 import documentation.projectreadme.projectReadme
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.string.shouldContain
 import kotlin.test.Test
 import java.io.File
 
@@ -42,6 +44,11 @@ fun loadMd(fileName: String) = sourceGitRepository.md {
 }
 
 class DocumentationTest {
+
+    @Test
+    fun vectorSearchExample() {
+        knnMd.value shouldContain "Sparse: Apple crumble with a crisp oat topping"
+    }
 
     @Test
     fun documentation() {

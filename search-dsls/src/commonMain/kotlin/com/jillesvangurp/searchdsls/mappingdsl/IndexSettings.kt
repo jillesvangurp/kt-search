@@ -86,6 +86,15 @@ class IndexSettings : JsonDsl() {
     var priority: Int by property("index.priority")
     var defaultPipeline: String by property("index.default_pipeline")
     var finalPipeline: String by property("index.final_pipeline")
+
+    /** Enables approximate k-NN indexing for OpenSearch `knn_vector` fields. */
+    var knn: Boolean by property("index.knn")
+
+    /** Controls whether Elasticsearch stores the original vector values in `_source`. */
+    var excludeSourceVectors: Boolean by property("index.mapping.exclude_source_vectors")
+
+    /** Sets the default OpenSearch search pipeline for the index. */
+    var defaultSearchPipeline: String by property("index.search.default_pipeline")
     var gcDeletes: Duration by property("index.gc_deletes")
     var searchIdleAfter: Duration by property("index.search.idle.after")
     var translogDurability: String by property("index.translog.durability")
@@ -149,7 +158,8 @@ class KeywordFieldMappingConfig : FieldMappingConfig(typeName = "keyword") {
 enum class KnnSimilarity {
     L2Norm,
     Cosine,
-    DotProduct
+    DotProduct,
+    MaxInnerProduct
 }
 @Suppress("MemberVisibilityCanBePrivate")
 @JsonDslMarker
@@ -243,19 +253,36 @@ class FieldMappings : JsonDsl() {
 
     fun nestedField(property: KProperty<*>, block: FieldMappings.() -> Unit) = nestedField(property.name, block)
 
-    fun denseVector(name: String, dimensions: Int, index: Boolean = false, similarity: KnnSimilarity=KnnSimilarity.Cosine,block: (FieldMappingConfig.() -> Unit)? = null) {
+    /**
+     * Maps an Elasticsearch dense vector. Set [index] to `true` for approximate
+     * search. The default omits the setting. Use the block's `index = false`
+     * to explicitly disable approximate indexing on modern Elasticsearch.
+     */
+    fun denseVector(
+        name: String,
+        dimensions: Int,
+        index: Boolean = false,
+        similarity: KnnSimilarity = KnnSimilarity.Cosine,
+        block: (FieldMappingConfig.() -> Unit)? = null
+    ) {
         field(name, "dense_vector") {
             this["dims"] = dimensions
-            if(index) {
-                this["index"] = index
+            if (index) {
+                this["index"] = true
                 this["similarity"] = similarity.name.camelCase2SnakeCase()
             }
-            block?.let { this.apply(it) }
+            block?.invoke(this)
         }
     }
 
-    fun denseVector(property: KProperty<*>, dimensions: Int,index: Boolean = false, similarity: KnnSimilarity=KnnSimilarity.Cosine,block: (FieldMappingConfig.() -> Unit)? = null) =
-        denseVector(property.name, dimensions,index,similarity,block)
+    /** Maps an Elasticsearch dense vector using the Kotlin property name. */
+    fun denseVector(
+        property: KProperty<*>,
+        dimensions: Int,
+        index: Boolean = false,
+        similarity: KnnSimilarity = KnnSimilarity.Cosine,
+        block: (FieldMappingConfig.() -> Unit)? = null
+    ) = denseVector(property.name, dimensions, index, similarity, block)
 
     fun field(name: String, type: String) = field(name, type) {}
     fun field(property: KProperty<*>, type: String) = field(property.name, type) {}

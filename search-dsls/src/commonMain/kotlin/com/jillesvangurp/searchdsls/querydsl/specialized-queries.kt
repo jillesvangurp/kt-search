@@ -168,3 +168,11 @@ class RankFeature(val field: String, block: (RankFeature.() -> Unit)? = null) : 
 
 fun QueryClauses.rankFeature(field: String, block: (RankFeature.() -> Unit)? = null) = RankFeature(field, block)
 fun QueryClauses.rankFeature(field: KProperty<*>, block: (RankFeature.() -> Unit)? = null) = RankFeature(field, block)
+
+/** Scores each match of [query] with a script. Use a selective query to limit the scoring cost. */
+fun QueryClauses.scriptScore(query: ESQuery, minScore: Double? = null, block: Script.() -> Unit) =
+    customQuery("script_score") {
+        this["query"] = query.wrapWithName()
+        this["script"] = Script.create(block)
+        minScore?.let { this["min_score"] = it }
+    }

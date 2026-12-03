@@ -18,7 +18,7 @@ class KnnSearchTest : SearchTestBase() {
     @Test
     fun shouldDoKnnSearch() = coRun {
         onlyOn(
-            "knn only works with ES8",
+            "Top-level kNN requests use Elasticsearch syntax",
             SearchEngineVariant.ES8,
             SearchEngineVariant.ES9,
         ) {
