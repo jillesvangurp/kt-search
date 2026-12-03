@@ -23,28 +23,17 @@ import kotlinx.serialization.builtins.serializer
 
 val knnMd = sourceGitRepository.md {
     +"""
-        An exciting new feature in Elasticsearch is KNN search, aka. vector search or semantic search.
-        
-        And kt-search has you covered and makes this as easy as possible.
-        
-        Conceptually, vector search is very simple:
-        
-        1. You use some AI model to produce so-called embeddings (vectors). 
-        These vectors encode the learned semantics of your data.
-        1. You index the embeddings using the "dense_vector" field type
-        1. You use the same AI model to generate a vector for whatever users query on
-        1. And you let Elasticsearch figure out the "nearest" vector match.
-        
-        The devil is of course in the details. You can use off-the shelf AI models from e.g. OpenAI. But these 
-        models have their limitations. And training your own models is also possible but can be a lot of work.
-                
-        The following example implements a simple knn search using some pre-calculated embeddings.
-        The embeddings were generated with openai using their text-similarity-ada-001 model.
-        
-        This is of course not the most advanced model available. However, we are constrained here by the maximum vector length
-        that elasticsearch allows here of 1024. Some of the more advanced models in openai have a dimensionality 
-        (vector length) of multiple tens of thousands. These presumably capture more semantic information.
-                
+        This example runs a nearest-neighbor query on Elasticsearch.
+        It indexes precomputed embeddings in a `dense_vector` field and
+        sends a query vector in the search request's top-level `knn` field.
+
+        Generate document and query embeddings with the same model.
+        Match the field dimensions to the model's output and check the
+        limits for your server version. The bundled vectors let you run
+        this example without calling an embedding API.
+
+        OpenSearch uses different vector mapping and query syntax.
+        See [Compatibility](Compatibility.md) before adapting the example.
     """.trimIndent()
     val indexName = "knn-test"
     runBlocking { runCatching { client.deleteIndex(target = indexName, ignoreUnavailable = true) } }

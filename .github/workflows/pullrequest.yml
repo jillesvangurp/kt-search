@@ -25,7 +25,13 @@ jobs:
     - name: Gradle Build
       # skipping js/wasm targets because of browser related flakiness and random client failures
       run: ./gradlew check -x jsTest -x jsBrowserTest -x jsNodeTest -x wasmJsBrowserTest -x wasmJsNodeTest -x wasmJsD8Test
+    - name: Run first search against the published client
+      env:
+        KTSEARCH_PORT: '9990'
+      shell: bash
+      run: ./gradlew -p examples/first-search run --quiet | grep -Fx 'Apple pie'
     - name: Compose down
+      if: always()
       run: ./gradlew :search-client:composeDown
   logback-opensearch:
     runs-on: ubuntu-latest

@@ -22,42 +22,45 @@ class PetstoreReadmeTest {
             +"""
                 # KT Search Pet Store Demo
                 
-                This module is a small Spring Boot app that demonstrates
-                how to combine the kt-search DSLs with a search-friendly
-                read model. 
-                
-                It has a few features to make it a bit more interesting than
-                your average hello world application:
-                
-                - Rich search across several fields and search as you type.
-                - Uses aggregations by price, tag, etc. And of course you can **filter** on these.
-                - Dashboard with **apache echarts widgets powered* by aggregations as well.
-                - Use kt-search to define mappings
-                - Organize your indices with read and write aliases
-                - You don't index what you store but should use an **ETL pipeline**. This demo has one that **enriches 
-                the document with images and wikipedia articles**.
-                - There are separate indices for searching and storing. Normally you would use a database perhaps. But whenever 
-                something changes it needs to be also added to the search index.
-                Additionally, your code might require you to reindex, so that 
-                is built into this demo. 
-                
+                This Spring Boot app uses KT Search to search a pet catalog.
+                The UI shows search-as-you-type results with highlights,
+                filters by breed and price, and charts fed by aggregations.
+
+                The app keeps stored pets and searchable documents in separate
+                indices. Before indexing a pet for search, it adds a price
+                bucket, an image, and a Wikipedia link. The rebuild operation
+                repopulates the search index from the stored pets.
+
                 ![petstore demo](petstore-demo.webp)
             """.trimIndent()
 
             section("Run it locally") {
                 +"""
-                    The compose file in this module mirrors the root
-                    docker-compose setup and starts an Elasticsearch 9.x node
-                    on port 9200.
-                    
+                    You need Java 25 and Docker Compose. From the repository
+                    root, start the demo cluster and wait for it to be ready:
+
                     ```bash
-                    cd petstore-demo
-                    docker compose up elasticsearch -d
+                    docker compose -f petstore-demo/docker-compose.yml \
+                      up -d --wait elasticsearch
                     ./gradlew :petstore-demo:bootRun
                     ```
-                    
-                    The SPA lives at http://localhost:8080 and talks to the API
-                    on the same host.
+
+                    Open <http://localhost:8080> and select a filter to narrow
+                    the seeded results. You can also call the search API:
+
+                    ```bash
+                    curl -fsS 'http://localhost:8080/api/pets/search'
+                    ```
+
+                    The JSON response includes a positive `total`, pet
+                    `results`, and `facets`. Spring loads the sample pets
+                    before it serves requests.
+
+                    Stop Gradle with Ctrl+C, then stop the demo cluster:
+
+                    ```bash
+                    docker compose -f petstore-demo/docker-compose.yml down
+                    ```
                 """.trimIndent()
             }
 
@@ -77,7 +80,8 @@ class PetstoreReadmeTest {
             section("Indices, aliases, and mappings") {
                 +"""
                     On startup we create versioned indices plus read/write
-                    aliases so future rollovers become a metadata-only change.
+                    aliases. The app can repoint an alias after it builds
+                    a replacement index.
                 """.trimIndent()
                 exampleFromSnippet(
                     "src/main/kotlin/com/jillesvangurp/ktsearch/petstore/PetStoreService.kt",

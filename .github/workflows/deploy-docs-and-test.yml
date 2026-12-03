@@ -23,7 +23,7 @@ jobs:
     - name: Compose up
       run: ./gradlew :search-client:composeUp
     - name: Gradle Build
-      run: ./gradlew check :search-client:dokkaGeneratePublicationHtml -x jsTest -x jsBrowserTest -x jsNodeTest -x wasmJsBrowserTest -x wasmJsNodeTest -x wasmJsD8Test
+      run: ./gradlew check :search-client:dokkaGeneratePublicationHtml :search-dsls:dokkaGeneratePublicationHtml -x jsTest -x jsBrowserTest -x jsNodeTest -x wasmJsBrowserTest -x wasmJsNodeTest -x wasmJsD8Test
     - name: Compose down
       run: ./gradlew :search-client:composeDown
     - name: Deploy Manual
@@ -33,13 +33,20 @@ jobs:
         publish_dir: ./docs/build/manual
         enable_jekyll: true
         destination_dir: manual
-    - name: Deploy Dokka
+    - name: Deploy client API
       uses: peaceiris/actions-gh-pages@v4.1.0
       with:
         github_token: ${{ secrets.GITHUB_TOKEN }}
         publish_dir: ./search-client/build/dokka/html
         enable_jekyll: true
         destination_dir: api
+    - name: Deploy DSL API
+      uses: peaceiris/actions-gh-pages@v4.1.0
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+        publish_dir: ./search-dsls/build/dokka/html
+        enable_jekyll: true
+        destination_dir: dsl-api
   matrix-test:
     runs-on: ubuntu-latest
     strategy:

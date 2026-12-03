@@ -122,9 +122,8 @@ class PetStoreService(
 
     suspend fun ensureIndices() {
         // begin ENSURE_INDICES
-        // We maintain separate storage and search projections. Each gets its
-        // own read/write aliases so rolling over to a new version becomes a
-        // metadata-only operation instead of a reindex.
+        // Each projection has read and write aliases. Repoint the aliases
+        // after the replacement index has been populated.
         ensureIndexExists(
             indexName = properties.indices.petsIndex,
             readAlias = properties.indices.petsRead,
