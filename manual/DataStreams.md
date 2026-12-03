@@ -1,6 +1,6 @@
 # Creating Data Streams
 
-| [KT Search Manual](README.md) | Previous: [Efficiently Ingest Content Using Bulk Indexing](BulkIndexing.md) | Next: [KNN Search](KnnSearch.md) |
+| [KT Search Manual](README.md) | Previous: [Efficiently Ingest Content Using Bulk Indexing](BulkIndexing.md) | Next: [Dense, Sparse, and Hybrid Vector Search](KnnSearch.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
 
 ---                
@@ -93,5 +93,5 @@ client.createDataStream("my-logs")
 
 ---
 
-| [KT Search Manual](README.md) | Previous: [Efficiently Ingest Content Using Bulk Indexing](BulkIndexing.md) | Next: [KNN Search](KnnSearch.md) |
+| [KT Search Manual](README.md) | Previous: [Efficiently Ingest Content Using Bulk Indexing](BulkIndexing.md) | Next: [Dense, Sparse, and Hybrid Vector Search](KnnSearch.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

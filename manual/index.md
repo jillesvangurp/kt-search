@@ -56,7 +56,7 @@ and read results as Kotlin data classes.
 
 ### Advanced Topics
 
-[KNN Search](KnnSearch.md)
+[Dense, Sparse, and Hybrid Vector Search](KnnSearch.md)
 
 [Extending the Json DSLs](ExtendingTheDSL.md)
 

@@ -1,6 +1,6 @@
 # Extending the Json DSLs
 
-| [KT Search Manual](README.md) | Previous: [KNN Search](KnnSearch.md) | Next: [Using Kotlin Scripting](Scripting.md) |
+| [KT Search Manual](README.md) | Previous: [Dense, Sparse, and Hybrid Vector Search](KnnSearch.md) | Next: [Using Kotlin Scripting](Scripting.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
 
 ---                
@@ -278,5 +278,5 @@ This interface can be of course implemented by any class not only enums.
 
 ---
 
-| [KT Search Manual](README.md) | Previous: [KNN Search](KnnSearch.md) | Next: [Using Kotlin Scripting](Scripting.md) |
+| [KT Search Manual](README.md) | Previous: [Dense, Sparse, and Hybrid Vector Search](KnnSearch.md) | Next: [Using Kotlin Scripting](Scripting.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
