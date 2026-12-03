@@ -28,6 +28,9 @@ repositories {
 }
 
 kotlin {
+    sourceSets.named("test") {
+        kotlin.srcDir(rootProject.file("examples/first-search/src/main/kotlin"))
+    }
     compilerOptions {
         optIn.addAll(
             "kotlin.RequiresOptIn",
@@ -70,6 +73,7 @@ dependencies {
     testImplementation("ch.qos.logback:logback-classic:_")
 
     testImplementation(kotlin("test-junit5"))
+    testImplementation(Testing.kotest.assertions.core)
     testImplementation(Testing.junit.jupiter.api)
     testImplementation(Testing.junit.jupiter.engine)
 

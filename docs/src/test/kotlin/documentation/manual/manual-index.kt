@@ -15,8 +15,9 @@ import documentation.manual.scripting.scriptingMd
 import documentation.manual.search.*
 
 enum class ManualPages(title: String = "") {
-    WhatIsKtSearch("What is Kt-Search"),
+    WhatIsKtSearch("What is KT Search"),
     GettingStarted("Getting Started"),
+    Compatibility("Compatibility"),
     ClientConfiguration("Client Configuration"),
     Search("Search and Queries"),
     ReusableSearchQueries("Reusing your Query logic"),
@@ -55,6 +56,7 @@ val sections = listOf(
         "Introduction", listOf(
             ManualPages.WhatIsKtSearch to whatIsKtSearchMd,
             ManualPages.GettingStarted to gettingStartedMd,
+            ManualPages.Compatibility to loadMd("manual/gettingstarted/compatibility.md"),
             ManualPages.ClientConfiguration to clientConfiguration,
             ManualPages.IndexManagement to indexManagementMd,
         )

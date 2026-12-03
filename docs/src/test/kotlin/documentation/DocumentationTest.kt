@@ -4,7 +4,8 @@ import com.jillesvangurp.kotlin4example.SourceRepository
 import documentation.manual.manualIndexMd
 import documentation.manual.manualPages
 import documentation.projectreadme.projectReadme
-import org.junit.jupiter.api.Test
+import io.kotest.matchers.collections.shouldBeEmpty
+import kotlin.test.Test
 import java.io.File
 
 const val githubLink = "https://github.com/jillesvangurp/kt-search"
@@ -19,12 +20,7 @@ data class Page(
 val Page.mdLink get() = "[$title]($fileName)"
 
 fun Page.write(content: String) {
-    File(outputDir, fileName).writeText(
-        """
-            # $title 
-            
-        """.trimIndent().trimMargin() + "\n\n" + content
-    )
+    File(outputDir, fileName).writeText("# $title\n\n$content")
 }
 
 val sourceGitRepository = SourceRepository(
@@ -37,7 +33,7 @@ internal const val quartoOutputDir = "build/manual-quarto"
 
 val manualRootPage = Page("KT Search Manual", "README.md", manualOutputDir)
 val readmePages = listOf(
-    Page("KT Search Client", "README.md", "..") to projectReadme,
+    Page("KT Search", "README.md", "..") to projectReadme,
     manualRootPage to manualIndexMd(),
 )
 
@@ -117,5 +113,27 @@ $navigation
             appendLine("  epub: default")
         }
         File(quartoOutputDir, "_quarto.yml").writeText(quartoConfig)
+
+        verifyGeneratedMarkdown()
+    }
+
+    private fun verifyGeneratedMarkdown() {
+        val link = Regex("""\]\(([^)#\s]+\.md)(?:#[^)]*)?\)""")
+        val privatePort = Regex("""\b(?:9090|9990)\b""")
+        val manuals = listOf(manualOutputDir, quartoOutputDir).flatMap { output ->
+            File(output).listFiles().orEmpty().filter { it.extension == "md" }
+        }
+        val checkedPages = manuals + File("../README.md")
+        val exposedPorts = checkedPages.filter { privatePort.containsMatchIn(it.readText()) }
+        exposedPorts.shouldBeEmpty()
+
+        val missingLinks = checkedPages.flatMap { page ->
+            link.findAll(page.readText())
+                .map { it.groupValues[1] }
+                .filterNot { "://" in it || page.parentFile.resolve(it).isFile }
+                .map { "${page.path} -> $it" }
+                .toList()
+        }
+        missingLinks.shouldBeEmpty()
     }
 }

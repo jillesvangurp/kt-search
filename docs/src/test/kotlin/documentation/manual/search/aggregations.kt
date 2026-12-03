@@ -5,6 +5,9 @@ package documentation.manual.search
 import com.jillesvangurp.jsondsl.json
 import com.jillesvangurp.ktsearch.Aggregations
 import com.jillesvangurp.ktsearch.BucketAggregationResult
+import com.jillesvangurp.ktsearch.FilterAggregationResult
+import com.jillesvangurp.ktsearch.Refresh
+import com.jillesvangurp.ktsearch.bulk
 import com.jillesvangurp.ktsearch.TermsAggregationResult
 import com.jillesvangurp.ktsearch.TermsBucket
 import com.jillesvangurp.ktsearch.bucketScriptResult
@@ -697,19 +700,56 @@ val aggregationsMd = sourceGitRepository.md {
     }
 
 
-    section("Nested aggregations") {
-        +"Use a nested aggregation to collect values from a field mapped as nested."
-        +"Reverse nested returns to the parent documents for the matched nested rows."
+    section("Count products by variant color") {
+        +"""
+            Map product variants as `nested` to count individual variants.
+            Inside each color bucket, `reverse_nested` counts the distinct
+            parent products. A mug with two blue variants counts as two
+            variants and one product.
+        """.trimIndent()
 
         example {
-            val stockQuery = SearchDSL().apply {
-                resultSize = 0
-                agg("stock", NestedAgg("inventory")) {
-                    agg("quantity", SumAgg("inventory.quantity"))
-                    agg("products", ReverseNestedAgg())
+            val products = "docs-nested-products"
+            client.deleteIndex(products, ignoreUnavailable = true)
+            client.createIndex(products) {
+                mappings {
+                    nestedField("variants") { keyword("color") }
                 }
             }
-            println(stockQuery.json(true))
+            try {
+                client.bulk(refresh = Refresh.WaitFor) {
+                    index(
+                        index = products,
+                        source = """{"variants":[{"color":"blue"},{"color":"blue"}]}""",
+                    )
+                    index(
+                        index = products,
+                        source = """{"variants":[{"color":"blue"},{"color":"red"}]}""",
+                    )
+                }
+                val response = client.search(products) {
+                    resultSize = 0
+                    agg("variants", NestedAgg("variants")) {
+                        agg("by_color", TermsAgg("variants.color")) {
+                            agg("products", ReverseNestedAgg())
+                        }
+                    }
+                }
+                val variants = requireNotNull(
+                    response.aggregations.filterResult("variants")
+                )
+                variants.bucket.termsResult("by_color").parsedBuckets.forEach {
+                    val color = it.parsed
+                    val parents = it.aggregations
+                        .getAggResult<FilterAggregationResult>("products")
+                    println(
+                        "${color.key}: variants=${color.docCount}, " +
+                            "products=${parents.docCount}"
+                    )
+                }
+            } finally {
+                client.deleteIndex(products)
+            }
         }.printStdOut(this)
     }
 

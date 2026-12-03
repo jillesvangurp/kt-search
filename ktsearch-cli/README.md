@@ -21,23 +21,18 @@ brew install ktsearch
 
 Bash and Zsh completions are installed automatically.
 
-## Why native binaries
+## Check a local cluster
 
-A key advantage of `kt-search` being multiplatform is that
-`ktsearch-cli` ships as native binaries on macOS and Linux.
+With Elasticsearch or OpenSearch running on localhost:9200,
+run a read-only health check:
 
-- Easy installation
-- No runtime dependencies
-- Fast startup
-- Easy to script
-- Easy to use for agentic coding workflows
+```bash
+ktsearch cluster health
+```
 
-## How this works
-
-The CLI is a thin layer on top of `kt-search`.
-It uses [Clikt](https://ajalt.github.io/clikt/) for
-command-line parsing and [Okio](https://square.github.io/okio/)
-for native I/O.
+The output shows the cluster name and health status. To
+connect to a remote cluster, set the host, TLS, and
+authentication options for that cluster.
 
 ## Quick command map
 
@@ -104,16 +99,8 @@ future releases.
 Use the scripts from the repository root:
 
 ```bash
-println("./ktsearch-cli/install.sh")
-println("./ktsearch-cli/uninstall.sh")
-```
-
-Captured Output:
-
-```
 ./ktsearch-cli/install.sh
 ./ktsearch-cli/uninstall.sh
-
 ```
 
 `install.sh` builds and installs `ktsearch` for the current
@@ -129,26 +116,9 @@ For more examples and all flags, see
 [`cli-manual.md`](./cli-manual.md).
 
 ```bash
-println("ktsearch cluster health")
-println("ktsearch top --samples 1")
-println("ktsearch info")
-println("ktsearch cat indices")
-println("ktsearch cloud elastic context")
-println("ktsearch index create products")
-println("ktsearch index wait-green products")
-```
-
-Captured Output:
-
-```
-ktsearch cluster health
-ktsearch top --samples 1
 ktsearch info
-ktsearch cat indices
-ktsearch cloud elastic context
-ktsearch index create products
-ktsearch index wait-green products
-
+ktsearch cat indices --csv
+ktsearch top --samples 1
 ```
 
 ## Elastic Cloud quick start
@@ -156,20 +126,10 @@ ktsearch index wait-green products
 Use Cloud ID and API key directly:
 
 ```bash
-println("ktsearch \\")
-println("  --cloud-id \"\$ELASTIC_CLOUD_ID\" \\")
-println("  --api-key \"\$ELASTIC_API_KEY\" \\")
-println("  cloud elastic status")
-```
-
-Captured Output:
-
-```
 ktsearch \
   --cloud-id "$ELASTIC_CLOUD_ID" \
   --api-key "$ELASTIC_API_KEY" \
   cloud elastic status
-
 ```
 
 - `--cloud-id` resolves host/port automatically and enforces HTTPS.
@@ -200,20 +160,10 @@ Configure connection defaults via environment variables:
 Use SigV4 signing with AWS credential providers:
 
 ```bash
-println("ktsearch \\")
-println("  --host my-domain.us-west-2.es.amazonaws.com \\")
-println("  --https --aws-sigv4 --aws-region us-west-2 \\")
-println("  cluster health")
-```
-
-Captured Output:
-
-```
 ktsearch \
   --host my-domain.us-west-2.es.amazonaws.com \
   --https --aws-sigv4 --aws-region us-west-2 \
   cluster health
-
 ```
 
 Credentials are resolved from the default AWS chain (env,
@@ -225,18 +175,9 @@ a profile with `--aws-profile`.
 Generate completion scripts for your shell:
 
 ```bash
-println("ktsearch completion bash")
-println("ktsearch completion zsh")
-println("ktsearch completion fish")
-```
-
-Captured Output:
-
-```
 ktsearch completion bash
 ktsearch completion zsh
 ktsearch completion fish
-
 ```
 
 ## Build artifacts
@@ -262,40 +203,18 @@ java -Djavax.net.ssl.trustStore=/run/search/ca.p12 \
   --host search.internal --port 9200 cluster health
 ```
 
-## Scriptability and agentic workflows
+## Use ktsearch in scripts
 
-`ktsearch-cli` is intended for day-to-day operational
-scripts.
+Check the exit status before using the output. For
+`cluster health`, exit status 0 means the cluster returned
+green or yellow without a timeout. Exit status 2 means
+the health response was red, timed out, or incomplete.
+Request failures also return a nonzero status.
 
-- Runs well in non-interactive mode with explicit flags like `--yes`.
-- Emits machine-friendly output (`--csv` for cat commands, JSON for API-style commands).
-- JSON output works well with tools like `jq` for filtering and extraction in shell scripts.
-- Uses environment variables for repeatable CI/dev shell setup.
-
-It also works well with agentic coding tools like Codex
-and Claude Code. Because commands are explicit and
-composable, agents can safely perform common index and
-cluster operations in runbooks and automation tasks.
-
-> Minimal skill snippet you can add to your project
-> `AGENTS.md`:
->
-> ```md
-> ## Skill: ktsearch-ops
-> Use `ktsearch` as the default CLI for
-> Elasticsearch/OpenSearch operations.
->
-> - Prefer `ktsearch` over raw `curl` when a matching
->   command exists.
-> - Use non-interactive flags in automation (`--yes`
->   where needed).
-> - For tabular cat output in scripts, use `--csv`.
-> - For reproducibility, prefer env vars:
->   `KTSEARCH_HOST`, `KTSEARCH_PORT`, `KTSEARCH_HTTPS`,
->   `KTSEARCH_USER`, `KTSEARCH_PASSWORD`.
-> - Always print the exact command before executing
->   destructive actions.
-> ```
+Use `--csv` on cat commands for CSV output. Set
+connection defaults with environment variables. For
+commands that prompt for confirmation, use `--yes` after
+you have verified the intended cluster and operation.
 
 ## Related tools
 

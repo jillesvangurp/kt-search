@@ -1,4 +1,7 @@
-This manual documents how to use the kotlin search client and all of its features. As a manual like this contains a lot of code samples, I ended up writing a mini framework to allow me to generate markdown from Kotlin.
+The manual includes examples compiled with the documentation build.
+Examples that call a cluster run against a local test fixture. Some
+configuration snippets show settings for services that need credentials
+or a separate cluster.
 
-The project for this is called [Kotlin4Example](https://github.com/jillesvangurp/kotlin4example). Most of the documentation you will find here has correct code samples that get tested and compiled whenever this project is built and whenever something gets refactored that would affect one of the code samples.
-
+See [Contributing](https://github.com/jillesvangurp/kt-search/blob/master/CONTRIBUTING.md)
+for how to regenerate the manual.

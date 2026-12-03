@@ -69,49 +69,39 @@ val deepPagingMd = sourceGitRepository.md {
     }
 
     +"""
-        You can page through results using the `from` and `size` parameters (called `resultSize` in the DSL because
-        the name clashes with `Map.size`). However, this has performance issues and for that result, the from is 
-        limited to 10000. To retrieve more than that number of results, you need deep paging.
-        
-        There are two ways of doing this:
-        
-        - using `search_after` and a point in time
-        - using the scroll API
-        
-        Both are somewhat complex APIs to use and kt-search provides an easy alternative that uses
-        the Kotlin `Flow` API. It simply returns you a flow and handles the paging for you; completely automatically.
-        
-        This works both with scrolling and `search_after`. In the examples below, we use the same index 
-        with `TestDoc` documents.
+        Choose a paging API based on how you consume the results.
+
+        | Task | API | Snapshot lifecycle |
+        | --- | --- | --- |
+        | Show a few pages of search results | `search` with `from` and `resultSize` | Each request searches the current index. |
+        | Export or process a result set in one job | `searchAfter` | KT Search closes the point in time (PIT) when flow collection ends. |
+        | Fetch the next page in a separate request | `searchPointInTimePage` | The application keeps and closes the PIT and carries the sort values between requests. |
+        | Scan documents on OpenSearch 1 or without a stable PIT sort | `scroll` | The scroll context holds a snapshot while pages are fetched. |
+
+        Offset paging is bounded by the index's result window, which defaults
+        to 10,000 hits. See [Compatibility](Compatibility.md) for engine details.
     """.trimIndent()
 
-    section("Search after") {
+    section("Stream results with searchAfter") {
         example {
             val (resp,hitsFlow) = client.searchAfter(indexName,1.minutes) {
-                // 1 result per page
-                // use something higher obviously, 500 would be good
                 resultSize = 1
                 query = matchAll()
-                // note if you want to add sorting, you should also short on _shard_doc
             }
             println("reported result set size ${resp.total}")
             println("results in the hits flow: ${hitsFlow.count()}")
         }.printStdOut(this)
 
         +"""
-            This orchestrates creating a point in time and paging through results using 
-            sort values returned in the response.
-            
-            The `hitsFlow` is a flow that allows you to process all the results. Doing so, will 
-            fetch page after page of result and you can process very large indices with this.                                 
+            Collect the returned flow once, even when the first response
+            has zero hits. Collection closes the latest PIT on completion,
+            early exit, cancellation, or error. If you skip collection, the
+            PIT stays open until it expires. Use `search` when you only need
+            the first page.
 
-            The main principle with using search_after is relying on the sort order of the results and specifying
-            the sort values of the last value you have processed as the `search_after`.
-    
-            Because you can sort on multiple fields, this has to be an array. To guarantee consistency, `search_after`
-            is generally used in combination with the Point in Time API. Kt-search adds a sort on "_shard_doc" for you.
-
-            The `client.searchAfter` helper requires `optInToCustomSort = true` when you supply a custom sort.
+            KT Search advances using the last hit's sort values. For a
+            custom sort, set `optInToCustomSort = true` and include a unique
+            tie-breaker. This example sorts by an ID mapped as a keyword.
         """.trimIndent()
 
         example {
@@ -120,8 +110,6 @@ val deepPagingMd = sourceGitRepository.md {
                 keepAlive = 1.minutes,
                 optInToCustomSort = true
             ) {
-                // 1 result per page
-                // use something higher obviously, 500 would be good
                 resultSize = 1
                 query = matchAll()
 
@@ -143,10 +131,11 @@ val deepPagingMd = sourceGitRepository.md {
             index. The index name breaks ties across indexes. Returned storage
             IDs remain independent of IDs inside document payloads.
 
-            Keep sort values as JSON, including numeric values. Bind cursors
-            to the caller and query in your application, and close the latest
-            PIT ID when finished. Use scroll for legacy documents without a
-            suitable unique sortable field.
+            Keep the full sort array as JSON, including numeric values. Bind
+            the cursor to the caller and query. If the PIT expires, start a
+            new search. If the helper rejects an incomplete page, stop paging
+            and close the latest PIT ID from the exception when present.
+            Use scroll for legacy documents without a suitable unique field.
         """.trimIndent()
         example {
             var pit = client.createPointInTime(
@@ -163,6 +152,9 @@ val deepPagingMd = sourceGitRepository.md {
                 ) { resultSize = 1 }
                 pit = next.pitId ?: next.pointInTimeId ?: pit
                 println("Second page storage ID: ${next.searchHits.single().id}")
+            } catch (e: IncompletePitPageException) {
+                pit = e.pitId ?: pit
+                throw e
             } finally {
                 client.deletePointInTime(pit)
             }

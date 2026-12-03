@@ -1,123 +1,121 @@
-@file:Suppress("UNUSED_VARIABLE", "LocalVariableName")
-
 package documentation.manual.gettingstarted
 
-import com.jillesvangurp.ktsearch.*
-import com.jillesvangurp.searchdsls.querydsl.matchAll
-import com.jillesvangurp.searchdsls.querydsl.matchPhrase
-import com.jillesvangurp.searchdsls.querydsl.term
+import com.jillesvangurp.ktsearch.KtorRestClient
+import com.jillesvangurp.ktsearch.SearchClient
+import documentation.githubLink
 import documentation.manual.ManualPages
 import documentation.mdLink
 import documentation.sourceGitRepository
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import example.firstSearch
+import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.json.Json
-import kotlin.time.Duration.Companion.seconds
+import java.io.File
 
 val whatIsKtSearchMd = sourceGitRepository.md {
     includeMdFile("whatisktsearch.md")
 }
 
-@OptIn(ExperimentalSerializationApi::class)
+private val quickstart = File("../examples/first-search")
+
 val gettingStartedMd = sourceGitRepository.md {
     +"""
-        To get started, simply add the dependency to your project and create a client. 
-        The process is the same for both jvm and kotlin-js.
+        Run a Kotlin program that indexes three books, searches by title, and
+        filters by category. It creates a temporary index and deletes it
+        when it finishes.
+
+        You need Java 17 or newer and a local Elasticsearch or OpenSearch
+        cluster. The commands below use the Gradle wrapper in the
+        [KT Search repository]($githubLink).
     """.trimIndent()
 
-    section("CLI installation") {
+    section("Start a local cluster") {
         +"""
-            The project also ships `ktsearch-cli`, a native command line tool
-            for Elasticsearch and OpenSearch operations on macOS and Linux.
-            Homebrew installs the `ktsearch` executable from the dedicated
-            tap:
+            If you already have a local cluster at `http://localhost:9200`
+            without authentication, continue to the next step. Otherwise
+            start a disposable Elasticsearch node with Docker. The port is
+            bound to your machine's loopback interface.
 
             ```bash
-            brew tap jillesvangurp/tap https://github.com/jillesvangurp/homebrew-tap
-            brew install ktsearch
+            docker run --detach --rm --name kt-search-quickstart \
+              -p 127.0.0.1:9200:9200 \
+              -e discovery.type=single-node \
+              -e xpack.security.enabled=false \
+              -e 'ES_JAVA_OPTS=-Xms1g -Xmx1g' \
+              docker.elastic.co/elasticsearch/elasticsearch:9.5.6
             ```
 
-            Bash and Zsh completions are installed automatically. For more
-            details, see the
-            [`ktsearch-cli` README](../../../ktsearch-cli/README.md).
+            Wait until `curl -fsS http://localhost:9200` prints the cluster
+            information. For a cluster that requires HTTPS or credentials,
+            see [Client Configuration](ClientConfiguration.md).
         """.trimIndent()
     }
 
-    includeMdFile("../../projectreadme/gradle-maven.md")
-    // test server runs on 9990, so we need to override
-    val client = SearchClient(KtorRestClient(Node("localhost", 9990)))
-
-    section("Create a Client") {
-        +"""
-            To use `kt-search` you need a `SearchClient` instance. Similar to what the Elastic and Opensearch Java client do, there is a
-            simple `RestClient` interface that currently has a default implementation based on `ktor-client`. This client
-            takes care of sending HTTP calls to your search cluster.
-        """.trimIndent()
-        example {
-            // creates a client with the default RestClient
-            val client = SearchClient()
-        }
+    val client = SearchClient(KtorRestClient(port = 9990))
+    val result = try {
+        runBlocking { firstSearch(client) }
+    } finally {
+        client.close()
     }
 
-    section("Using the client") {
+    result shouldBe "Apple pie"
+
+    section("Run the example") {
         +"""
-            After creating the client, you can use it. Since kt-search uses non-blocking IO via ktor client, all
-            calls are suspending and have to be inside a coroutine.
+            From the repository root, run the
+            [first-search project]($githubLink/tree/master/examples/first-search).
+            This project resolves KT Search from its Maven repository.
+
+            ```bash
+            ./gradlew -p examples/first-search run
+            ```
+
+            The program prints:
+
+            ```text
+            $result
+            ```
+
+            If you started the Docker container above, stop it with
+            `docker stop kt-search-quickstart`.
         """.trimIndent()
+    }
 
-        example {
-            // use a simple runBlocking
-            // normally you would get a coroutine via e.g. Spring's flux async framework.
-            runBlocking {
-                // call the root API with some version information
-                client.root().let { resp ->
-                    println("${resp.variantInfo.variant}: ${resp.version.number}")
-                }
-                // get the cluster health
-                client.clusterHealth().let { resp ->
-                    println(resp.clusterName + " is " + resp.status)
-                }
-
-            }
-        }
-
+    section("Read the program") {
         +"""
-            The main purpose of kt-search is of course searching. This is how you do a simple search and work with 
-            data classes:
+            `title` is a text field for full-text search. `category` is a
+            keyword field for exact filters. The bulk call waits for a
+            refresh so the new books are visible to the search.
         """.trimIndent()
-        example(runExample = false) {
+        mdCodeBlock(
+            quickstart.resolve("src/main/kotlin/FirstSearch.kt").readText().trimEnd(),
+            type = "kotlin",
+            wrap = true,
+        )
+    }
 
-            // define a model for your indexed json documents
-            data class MyModelClass(val title: String, )
-
-            // a simple search
-            val results = client.search("myindex") {
-                query = matchPhrase(
-                    field = "title",
-                  query = "lorem ipsum")
-            }
-
-            // returns a list of MyModelClass
-            val parsedHits = results.parseHits<MyModelClass>()
-
-            // if you don't have a model class, you can just use a JsonObject
-            val jsonObjects = results
-                .hits
-                ?.hits
-                // extract the source from the hits (JsonObject)
-                ?.map { it.source }
-                // fall back to empty list
-                ?: listOf()
-        }
+    section("Add KT Search to your project") {
+        +"""
+            The example's Gradle build uses the following configuration.
+            The Kotlin serialization plugin is needed here because the
+            program defines a `@Serializable` class.
+        """.trimIndent()
+        mdCodeBlock(
+            quickstart.resolve("build.gradle.kts").readText().trimEnd(),
+            type = "kotlin",
+            wrap = true,
+        )
+        includeMdFile("../../projectreadme/gradle-maven.md")
     }
 
     section("Next steps") {
         +"""
-            - ${ManualPages.ClientConfiguration.page.mdLink}: Learn how to customize the client further.
-            - ${ManualPages.Search.page.mdLink}: Learn more about how to use the query DSL.
-            - ${ManualPages.IndexRepository.page.mdLink}: Configure an index repository to make working with a specific index easier.
+            - ${ManualPages.ClientConfiguration.page.mdLink} for HTTPS, API keys, and AWS SigV4.
+            - ${ManualPages.Search.page.mdLink} for filters, sorting, and response parsing.
+            - ${ManualPages.IndexRepository.page.mdLink} for typed document operations.
+            - [Petstore Spring Boot demo]($githubLink/tree/master/petstore-demo)
+              for search, facets, and a dashboard in a running application.
+            - [Install ktsearch]($githubLink/blob/master/ktsearch-cli/README.md)
+              to inspect or manage a cluster from the shell.
         """.trimIndent()
     }
 }
