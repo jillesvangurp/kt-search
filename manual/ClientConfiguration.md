@@ -1,6 +1,6 @@
-# Client Configuration 
+# Client Configuration
 
-| [KT Search Manual](README.md) | Previous: [Getting Started](GettingStarted.md) | Next: [Indices, Settings, Mappings, and Aliases](IndexManagement.md) |
+| [KT Search Manual](README.md) | Previous: [Compatibility](Compatibility.md) | Next: [Indices, Settings, Mappings, and Aliases](IndexManagement.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
 
 ---                
@@ -308,5 +308,5 @@ val DEFAULT_JSON = Json {
 
 ---
 
-| [KT Search Manual](README.md) | Previous: [Getting Started](GettingStarted.md) | Next: [Indices, Settings, Mappings, and Aliases](IndexManagement.md) |
+| [KT Search Manual](README.md) | Previous: [Compatibility](Compatibility.md) | Next: [Indices, Settings, Mappings, and Aliases](IndexManagement.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

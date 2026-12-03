@@ -1,4 +1,4 @@
-# Efficiently Ingest Content Using Bulk Indexing 
+# Efficiently Ingest Content Using Bulk Indexing
 
 | [KT Search Manual](README.md) | Previous: [Index Repository](IndexRepository.md) | Next: [Creating Data Streams](DataStreams.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

@@ -1,4 +1,4 @@
-# Join Queries 
+# Join Queries
 
 | [KT Search Manual](README.md) | Previous: [Deep Paging Using search_after and scroll](DeepPaging.md) | Next: [Highlighting](Highlighting.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

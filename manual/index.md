@@ -1,20 +1,18 @@
-# KT Search Manual 
+# KT Search Manual
 
-Kt-search is a Kotlin Multi Platform library to search across the Opensearch
-and Elasticsearch ecosystem on any platform that kotlin can compile to. It
-provides Kotlin DSLs for querying, defining mappings, bulk indexing, index
-templates, index life cycle management, index aliases, and much more. The key
-goal for this library is to provide a best in class developer experience for
-using Elasticsearch and Opensearch. This multiplatform foundation also enables
-`ktsearch-cli` native binaries on macOS/Linux.
+KT Search is a Kotlin Multiplatform client for Elasticsearch and OpenSearch.
+Use it to index documents, build queries and aggregations with Kotlin DSLs,
+and read results as Kotlin data classes.
 
 ## Table of contents
 
 ### Introduction
 
-[What is Kt-Search](WhatIsKtSearch.md)
+[What is KT Search](WhatIsKtSearch.md)
 
 [Getting Started](GettingStarted.md)
+
+[Compatibility](Compatibility.md)
 
 [Client Configuration](ClientConfiguration.md)
 
@@ -70,22 +68,26 @@ using Elasticsearch and Opensearch. This multiplatform foundation also enables
 
 ## About this Manual
 
-This manual documents how to use the kotlin search client and all of its features. As a manual like this contains a lot of code samples, I ended up writing a mini framework to allow me to generate markdown from Kotlin.
+The manual includes examples compiled with the documentation build.
+Examples that call a cluster run against a local test fixture. Some
+configuration snippets show settings for services that need credentials
+or a separate cluster.
 
-The project for this is called [Kotlin4Example](https://github.com/jillesvangurp/kotlin4example). Most of the documentation you will find here has correct code samples that get tested and compiled whenever this project is built and whenever something gets refactored that would affect one of the code samples.
-
+See [Contributing](https://github.com/jillesvangurp/kt-search/blob/master/CONTRIBUTING.md)
+for how to regenerate the manual.
 
 ## Related projects
 
-There are several libraries that build on kt-search:
-
-- [kt-search-kts](https://github.com/jillesvangurp/kt-search-kts) - this library combines `kt-search` with `kotlinx-cli` to make scripting really easy. Combined with the out of the box support for managing snapshots, creating template mappings, bulk indexing, data-streams, etc. this is the perfect companion to script all your index operations. Additionally, it's a great tool to e.g. query your data, or build some health checks against your production indices.
-- [kt-search-lib-logback](https://github.com/jillesvangurp/kt-search/tree/master/kt-search-lib-logback) - optional Logback appender for bulk indexing log events. Setup and usage are documented separately in the module.
-- [full stack Kotlin demo project](https://github.com/formation-res/kt-fullstack-demo) A demo project that uses kt-search.
-- [es-kotlin-client](https://github.com/jillesvangurp/es-kotlin-client) - version 1 of this client; now no longer maintained.
-
-Additionally, I also maintain a few other search related projects that you might find interesting.
-
-- [Rankquest Studio](https://rankquest.jillesvangurp.com) - A user friendly tool that requires no installation process that helps you build and run test cases to measure search relevance for your search products. Rankquest Studio of course uses kt-search but it is also able to talk directly to your search API and is designed to work with any kind of search api or product that is able to return lists of results.
-- [querylight](https://github.com/jillesvangurp/querylight) - Sometimes Elasticsearch/Opensearch is just overkill. Query light is a tiny but capable in memory search engine that you can embed in your kotlin browser, server, or mobile applications. We use it at FORMATION to support e.g. in app icon search. Querylight comes with its own analyzers and query language. 
+- [kt-search-kts](https://github.com/jillesvangurp/kt-search-kts)
+  adds argument parsing and connection options for Kotlin scripts.
+- [Logback appender](https://github.com/jillesvangurp/kt-search/tree/master/kt-search-lib-logback)
+  sends Logback events to Elasticsearch or OpenSearch.
+- [Full-stack Kotlin demo](https://github.com/formation-res/kt-fullstack-demo)
+  is the example from the July 2022 Kotlin Virtual User Group talk.
+- [es-kotlin-client](https://github.com/jillesvangurp/es-kotlin-client)
+  is the predecessor to KT Search and is no longer maintained.
+- [Rankquest Studio](https://rankquest.jillesvangurp.com)
+  runs relevance tests against a search API.
+- [querylight](https://github.com/jillesvangurp/querylight)
+  is an in-memory search engine you can embed in Kotlin applications.
 

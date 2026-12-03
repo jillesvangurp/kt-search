@@ -1,4 +1,4 @@
-# Using Kotlin Scripting 
+# Using Kotlin Scripting
 
 | [KT Search Manual](README.md) | Previous: [Extending the Json DSLs](ExtendingTheDSL.md) | Next: [Jupyter Notebooks](Jupyter.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

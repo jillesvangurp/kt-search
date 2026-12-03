@@ -1,4 +1,4 @@
-# Extending the Json DSLs 
+# Extending the Json DSLs
 
 | [KT Search Manual](README.md) | Previous: [KNN Search](KnnSearch.md) | Next: [Using Kotlin Scripting](Scripting.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

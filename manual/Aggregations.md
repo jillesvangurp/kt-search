@@ -1,4 +1,4 @@
-# Aggregations 
+# Aggregations
 
 | [KT Search Manual](README.md) | Previous: [Specialized Queries](SpecializedQueries.md) | Next: [Deep Paging Using search_after and scroll](DeepPaging.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
@@ -118,7 +118,7 @@ This prints:
 
 ```text
 {
-  "took": 29,
+  "took": 77,
   "_shards": {
     "total": 1,
     "successful": 1,
@@ -386,7 +386,7 @@ This prints:
 
 ```text
 {
-  "took": 16,
+  "took": 27,
   "_shards": {
     "total": 1,
     "successful": 1,
@@ -579,10 +579,10 @@ response.aggregations
 This prints:
 
 ```text
-1795651200000 => 1
-1795564800000 => 1
-1795478400000 => 1
-1795392000000 => 1
+1796256000000 => 1
+1796169600000 => 1
+1796083200000 => 1
+1795996800000 => 1
 ```
 
 ## Other aggregations
@@ -619,7 +619,7 @@ This prints:
 
 ```text
 {
-  "took": 13,
+  "took": 10,
   "_shards": {
     "total": 1,
     "successful": 1,
@@ -750,13 +750,6 @@ println(
 This prints:
 
 ```text
-2026-10-27T00:00:00.000Z: 0
-2026-10-28T00:00:00.000Z: 0
-2026-10-29T00:00:00.000Z: 0
-2026-10-30T00:00:00.000Z: 0
-2026-10-31T00:00:00.000Z: 0
-2026-11-01T00:00:00.000Z: 0
-2026-11-02T00:00:00.000Z: 0
 2026-11-03T00:00:00.000Z: 0
 2026-11-04T00:00:00.000Z: 0
 2026-11-05T00:00:00.000Z: 0
@@ -788,6 +781,13 @@ This prints:
 2026-12-01T00:00:00.000Z: 0
 2026-12-02T00:00:00.000Z: 0
 2026-12-03T00:00:00.000Z: 0
+2026-12-04T00:00:00.000Z: 0
+2026-12-05T00:00:00.000Z: 0
+2026-12-06T00:00:00.000Z: 0
+2026-12-07T00:00:00.000Z: 0
+2026-12-08T00:00:00.000Z: 0
+2026-12-09T00:00:00.000Z: 0
+2026-12-10T00:00:00.000Z: 0
 (missing): 5
 ```
 
@@ -849,47 +849,62 @@ This prints:
 250.0 => null
 ```
 
-## Nested aggregations
+## Count products by variant color
 
-Use a nested aggregation to collect values from a field mapped as nested.
-
-Reverse nested returns to the parent documents for the matched nested rows.
+Map product variants as `nested` to count individual variants.
+Inside each color bucket, `reverse_nested` counts the distinct
+parent products. A mug with two blue variants counts as two
+variants and one product.
 
 ```kotlin
-val stockQuery = SearchDSL().apply {
-  resultSize = 0
-  agg("stock", NestedAgg("inventory")) {
-    agg("quantity", SumAgg("inventory.quantity"))
-    agg("products", ReverseNestedAgg())
+val products = "docs-nested-products"
+client.deleteIndex(products, ignoreUnavailable = true)
+client.createIndex(products) {
+  mappings {
+    nestedField("variants") { keyword("color") }
   }
 }
-println(stockQuery.json(true))
+try {
+  client.bulk(refresh = Refresh.WaitFor) {
+    index(
+      index = products,
+      source = """{"variants":[{"color":"blue"},{"color":"blue"}]}""",
+    )
+    index(
+      index = products,
+      source = """{"variants":[{"color":"blue"},{"color":"red"}]}""",
+    )
+  }
+  val response = client.search(products) {
+    resultSize = 0
+    agg("variants", NestedAgg("variants")) {
+      agg("by_color", TermsAgg("variants.color")) {
+        agg("products", ReverseNestedAgg())
+      }
+    }
+  }
+  val variants = requireNotNull(
+    response.aggregations.filterResult("variants")
+  )
+  variants.bucket.termsResult("by_color").parsedBuckets.forEach {
+    val color = it.parsed
+    val parents = it.aggregations
+      .getAggResult<FilterAggregationResult>("products")
+    println(
+      "${color.key}: variants=${color.docCount}, " +
+        "products=${parents.docCount}"
+    )
+  }
+} finally {
+  client.deleteIndex(products)
+}
 ```
 
 This prints:
 
 ```text
-{
-  "size": 0,
-  "aggs": {
-    "stock": {
-      "nested": {
-        "path": "inventory"
-      },
-      "aggs": {
-        "quantity": {
-          "sum": {
-            "field": "inventory.quantity"
-          }
-        },
-        "products": {
-          "reverse_nested": {
-          }
-        }
-      }
-    }
-  }
-}
+blue: variants=3, products=2
+red: variants=1, products=1
 ```
 
 ## Metric aggregations

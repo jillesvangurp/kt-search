@@ -1,4 +1,4 @@
-# Specialized Queries 
+# Specialized Queries
 
 | [KT Search Manual](README.md) | Previous: [Geo Spatial Queries](GeoQueries.md) | Next: [Aggregations](Aggregations.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

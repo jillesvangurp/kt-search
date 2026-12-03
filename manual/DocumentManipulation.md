@@ -1,4 +1,4 @@
-# Document Manipulation 
+# Document Manipulation
 
 | [KT Search Manual](README.md) | Previous: [Deleting by query](DeleteByQuery.md) | Next: [Index Repository](IndexRepository.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

@@ -1,4 +1,4 @@
-# Search and Queries 
+# Search and Queries
 
 | [KT Search Manual](README.md) | Previous: [Indices, Settings, Mappings, and Aliases](IndexManagement.md) | Next: [Text Queries](TextQueries.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
@@ -273,7 +273,7 @@ This prints:
 
 ```text
 document count 3
-document count 6
+document count 3
 ```
 
 Similar to the normal search, you can also construct your body manually. The format is ndjson

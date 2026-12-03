@@ -1,4 +1,4 @@
-# Reusing your Query logic 
+# Reusing your Query logic
 
 | [KT Search Manual](README.md) | Previous: [Highlighting](Highlighting.md) | Next: [Deleting by query](DeleteByQuery.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

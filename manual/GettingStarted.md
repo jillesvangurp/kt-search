@@ -1,171 +1,191 @@
-# Getting Started 
+# Getting Started
 
-| [KT Search Manual](README.md) | Previous: [What is Kt-Search](WhatIsKtSearch.md) | Next: [Client Configuration](ClientConfiguration.md) |
+| [KT Search Manual](README.md) | Previous: [What is KT Search](WhatIsKtSearch.md) | Next: [Compatibility](Compatibility.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
 
 ---                
 
-To get started, simply add the dependency to your project and create a client. 
-The process is the same for both jvm and kotlin-js.
+Run a Kotlin program that indexes three books, searches by title, and
+filters by category. It creates a temporary index and deletes it
+when it finishes.
 
-## CLI installation
+You need Java 17 or newer and a local Elasticsearch or OpenSearch
+cluster. The commands below use the Gradle wrapper in the
+[KT Search repository](https://github.com/jillesvangurp/kt-search).
 
-The project also ships `ktsearch-cli`, a native command line tool
-for Elasticsearch and OpenSearch operations on macOS and Linux.
-Homebrew installs the `ktsearch` executable from the dedicated
-tap:
+## Start a local cluster
+
+If you already have a local cluster at `http://localhost:9200`
+without authentication, continue to the next step. Otherwise
+start a disposable Elasticsearch node with Docker. The port is
+bound to your machine's loopback interface.
 
 ```bash
-brew tap jillesvangurp/tap https://github.com/jillesvangurp/homebrew-tap
-brew install ktsearch
+docker run --detach --rm --name kt-search-quickstart \
+  -p 127.0.0.1:9200:9200 \
+  -e discovery.type=single-node \
+  -e xpack.security.enabled=false \
+  -e 'ES_JAVA_OPTS=-Xms1g -Xmx1g' \
+  docker.elastic.co/elasticsearch/elasticsearch:9.5.6
 ```
 
-Bash and Zsh completions are installed automatically. For more
-details, see the
-[`ktsearch-cli` README](../../../ktsearch-cli/README.md).
+Wait until `curl -fsS http://localhost:9200` prints the cluster
+information. For a cluster that requires HTTPS or credentials,
+see [Client Configuration](ClientConfiguration.md).
 
-## Gradle
+## Run the example
 
-Kt-search is published to the FORMATION maven repository. 
+From the repository root, run the
+[first-search project](https://github.com/jillesvangurp/kt-search/tree/master/examples/first-search).
+This project resolves KT Search from its Maven repository.
 
-Add the `maven.tryformation.com` repository:
+```bash
+./gradlew -p examples/first-search run
+```
+
+The program prints:
+
+```text
+Apple pie
+```
+
+If you started the Docker container above, stop it with
+`docker stop kt-search-quickstart`.
+
+## Read the program
+
+`title` is a text field for full-text search. `category` is a
+keyword field for exact filters. The bulk call waits for a
+refresh so the new books are visible to the search.
 
 ```kotlin
-repositories {
-    mavenCentral()
-    maven("https://maven.tryformation.com/releases") {
-        content {
-            includeGroup("com.jillesvangurp")
-        }
+package example
+
+import com.jillesvangurp.ktsearch.KtorRestClient
+import com.jillesvangurp.ktsearch.Refresh
+import com.jillesvangurp.ktsearch.SearchClient
+import com.jillesvangurp.ktsearch.bulk
+import com.jillesvangurp.ktsearch.createIndex
+import com.jillesvangurp.ktsearch.deleteIndex
+import com.jillesvangurp.ktsearch.index
+import com.jillesvangurp.ktsearch.parseHits
+import com.jillesvangurp.ktsearch.search
+import com.jillesvangurp.searchdsls.querydsl.bool
+import com.jillesvangurp.searchdsls.querydsl.match
+import com.jillesvangurp.searchdsls.querydsl.term
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+@Serializable
+data class Book(val title: String, val category: String)
+
+fun main() = runBlocking {
+  val port = System.getenv("KTSEARCH_PORT")?.toInt() ?: 9200
+  val client = SearchClient(KtorRestClient(port = port))
+  try {
+    println(firstSearch(client))
+  } finally {
+    client.close()
+  }
+}
+
+suspend fun firstSearch(client: SearchClient): String {
+  val index = "kt-search-first-${UUID.randomUUID()}"
+  client.createIndex(index) {
+    settings {
+      shards = 1
+      replicas = 0
     }
-}
-```
-And then add the dependency like this:
-
-```kotlin
-    // check the latest release tag for the latest version
-    implementation("com.jillesvangurp:search-client:2.x.y")
-```
-Note, several of the search-client dependencies for ktor client are marked as implementation. This means you have to explicitly add those on your side. This is intentional as some people may want to use their own rest client with the kt-search search client.
-
-If you use the KtorRestClient that comes with kt-search you need to add the relevant ktor dependencies for the latest ktor client 3.x:
-
-```kotlin
-implementation("io.ktor:ktor-client-core:3.x.y")
-implementation("io.ktor:ktor-client-auth:3.x.y")
-implementation("io.ktor:ktor-client-logging:3.x.y")
-implementation("io.ktor:ktor-client-serialization:3.x.y")
-implementation("io.ktor:ktor-client-json:3.x.y")
-```
-
-## Maven
-
-If you have maven based kotlin project targeting jvm and can't use kotlin multiplatform dependency, you will need to **append '-jvm' to the artifacts**.
-
-Add the `maven.tryformation.com` repository:
-
-```xml
-<repositories>
-    <repository>
-        <id>try-formation</id>
-        <name>kt search repository</name>
-        <url>https://maven.tryformation.com/releases</url>
-    </repository>
-</repositories>
-```
-
-And then add dependencies for jvm targets:
-
-```xml
-<dependencies>
-    <dependency>
-        <groupId>com.jillesvangurp</groupId>
-        <artifactId>search-client-jvm</artifactId>
-        <version>2.x.y</version>
-    </dependency>
-    <dependency>
-        <groupId>com.jillesvangurp</groupId>
-        <artifactId>search-dsls-jvm</artifactId>
-        <version>2.x.y</version>
-    </dependency>
-    <dependency>
-        <groupId>com.jillesvangurp</groupId>
-        <artifactId>json-dsl-jvm</artifactId>
-        <version>3.x.y</version>
-    </dependency>
-</dependencies>
-```
-**Note:** The `json-dsl` is moved to separate repository. To find the latest version number, check releases: https://github.com/jillesvangurp/json-dsl/releases
-
-## Create a Client
-
-To use `kt-search` you need a `SearchClient` instance. Similar to what the Elastic and Opensearch Java client do, there is a
-simple `RestClient` interface that currently has a default implementation based on `ktor-client`. This client
-takes care of sending HTTP calls to your search cluster.
-
-```kotlin
-// creates a client with the default RestClient
-val client = SearchClient()
-```
-
-## Using the client
-
-After creating the client, you can use it. Since kt-search uses non-blocking IO via ktor client, all
-calls are suspending and have to be inside a coroutine.
-
-```kotlin
-// use a simple runBlocking
-// normally you would get a coroutine via e.g. Spring's flux async framework.
-runBlocking {
-  // call the root API with some version information
-  client.root().let { resp ->
-    println("${resp.variantInfo.variant}: ${resp.version.number}")
+    mappings {
+      text(Book::title)
+      keyword(Book::category)
+    }
   }
-  // get the cluster health
-  client.clusterHealth().let { resp ->
-    println(resp.clusterName + " is " + resp.status)
+  try {
+    client.bulk(refresh = Refresh.WaitFor) {
+      index(doc = Book("Apple pie", "recipes"), index = index)
+      index(doc = Book("Apple trees", "gardening"), index = index)
+      index(doc = Book("Banana bread", "recipes"), index = index)
+    }
+    val results = client.search(index) {
+      query = bool {
+        must(match(Book::title, "apple"))
+        filter(term(Book::category, "recipes"))
+      }
+    }
+    return results.parseHits<Book>().single().title
+  } finally {
+    client.deleteIndex(index)
   }
-
 }
 ```
 
-The main purpose of kt-search is of course searching. This is how you do a simple search and work with 
-data classes:
+## Add KT Search to your project
+
+The example's Gradle build uses the following configuration.
+The Kotlin serialization plugin is needed here because the
+program defines a `@Serializable` class.
 
 ```kotlin
-
-// define a model for your indexed json documents
-data class MyModelClass(val title: String, )
-
-// a simple search
-val results = client.search("myindex") {
-  query = matchPhrase(
-    field = "title",
-    query = "lorem ipsum")
+plugins {
+  application
+  kotlin("jvm") version "2.4.21"
+  kotlin("plugin.serialization") version "2.4.21"
 }
 
-// returns a list of MyModelClass
-val parsedHits = results.parseHits<MyModelClass>()
+repositories {
+  mavenCentral()
+  maven("https://maven.tryformation.com/releases") {
+    content { includeGroup("com.jillesvangurp") }
+  }
+}
 
-// if you don't have a model class, you can just use a JsonObject
-val jsonObjects = results
-  .hits
-  ?.hits
-  // extract the source from the hits (JsonObject)
-  ?.map { it.source }
-  // fall back to empty list
-  ?: listOf()
+dependencies {
+  implementation("com.jillesvangurp:search-client:2.10.2")
+}
+
+java {
+  sourceCompatibility = JavaVersion.VERSION_17
+  targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+  compilerOptions {
+    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+  }
+}
+
+application {
+  mainClass.set("example.FirstSearchKt")
+}
 ```
+
+### Maven on the JVM
+
+Add `https://maven.tryformation.com/releases` to your Maven repositories and
+use `com.jillesvangurp:search-client-jvm`. Use the version from the Gradle
+example above or a later release you have verified with your Kotlin compiler.
+The JVM artifact brings in the search DSL and the default Ktor transport at
+runtime. Declare Ktor APIs directly if your application configures its own
+`HttpClient`.
+
+For only the query and mapping DSLs, use `search-dsls` in Gradle or
+`search-dsls-jvm` in Maven.
 
 ## Next steps
 
-- [Client Configuration](ClientConfiguration.md): Learn how to customize the client further.
-- [Search and Queries](Search.md): Learn more about how to use the query DSL.
-- [Index Repository](IndexRepository.md): Configure an index repository to make working with a specific index easier.
+- [Client Configuration](ClientConfiguration.md) for HTTPS, API keys, and AWS SigV4.
+- [Search and Queries](Search.md) for filters, sorting, and response parsing.
+- [Index Repository](IndexRepository.md) for typed document operations.
+- [Petstore Spring Boot demo](https://github.com/jillesvangurp/kt-search/tree/master/petstore-demo)
+  for search, facets, and a dashboard in a running application.
+- [Install ktsearch](https://github.com/jillesvangurp/kt-search/blob/master/ktsearch-cli/README.md)
+  to inspect or manage a cluster from the shell.
 
 
 
 ---
 
-| [KT Search Manual](README.md) | Previous: [What is Kt-Search](WhatIsKtSearch.md) | Next: [Client Configuration](ClientConfiguration.md) |
+| [KT Search Manual](README.md) | Previous: [What is KT Search](WhatIsKtSearch.md) | Next: [Compatibility](Compatibility.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

@@ -1,4 +1,4 @@
-# Deleting by query 
+# Deleting by query
 
 | [KT Search Manual](README.md) | Previous: [Reusing your Query logic](ReusableSearchQueries.md) | Next: [Document Manipulation](DocumentManipulation.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

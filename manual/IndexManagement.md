@@ -1,4 +1,4 @@
-# Indices, Settings, Mappings, and Aliases 
+# Indices, Settings, Mappings, and Aliases
 
 | [KT Search Manual](README.md) | Previous: [Client Configuration](ClientConfiguration.md) | Next: [Search and Queries](Search.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

@@ -1,23 +1,27 @@
-# Migrating from the old Es Kotlin Client 
+# Migrating from the old Es Kotlin Client
 
 | [KT Search Manual](README.md) | Previous: [Jupyter Notebooks](Jupyter.md) | - |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
 
 ---                
 
-Migrating from the old es-kotlin-client is quite easy but it is going to involve a bit of work:
+The old [es-kotlin-client](https://github.com/jillesvangurp/es-kotlin-client)
+wrapped Elasticsearch's Java `RestHighLevelClient`. KT Search sends REST
+requests through Ktor by default and uses Kotlin types for responses.
 
-- Packages have been renamed. This allows you to use the old client side by side with the new client.
-- The search dsl has been extracted from the old client but is otherwise largely backwards compatible. So, your queries should mostly work with the new client after fixing the package names.
-- As the java `RestHighLevelClient` is no longer used, the kotlin APIs have changed. And that of course includes model classes for API responses that can no longer rely or depend on the old Java classes that came with the java client.
-- Unlike the es-kotlin-client which generated kotlin `suspend` functions close to 100 api end points in the `RestHighLevelClient`, Kt Search only includes a handful of APIs for indexing, document crud, and of course searching. We have no intention to support the REST API in its entirety at this point. However, it's really easy to support more of the REST API yourself using the `RestClient` and to define `JsonDsl` based model classes for their request payloads.
-- All APIs in `kt-search` are suspend only. Supporting blocking IO is not a priority and this gets rid of a lot of code duplication.
+- The packages have changed, so you can run both clients during a migration.
+- Start by updating your query DSL imports. Most existing queries use the
+  same DSL shape. Check engine-specific operators against
+  [Compatibility](Compatibility.md).
+- Replace calls and response types that came from the Java client with
+  [KT Search client APIs](https://jillesvangurp.github.io/kt-search/api/).
+- Call the suspending client functions from your application's coroutine
+  scope. For a small JVM program, see [Getting Started](GettingStarted.md).
+- For endpoints specific to your deployment or plugins, use the
+  [REST client and DSL extension points](ExtendingTheDSL.md).
 
-For the migration of the FORMATION code base (this is the company that I am the CTO of), we managed to convert most 
-of the code without too much problems. We ran with both the old and the new client for several months before getting rid
-of the old client completely. Most of our queries did not need changes. Though of course, we were able to make 
-them a bit nicer using several of the new features.
-
+At FORMATION, we ran both clients for several months during our migration.
+Most of our queries carried over with import changes.
 
 
 

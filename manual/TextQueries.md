@@ -1,4 +1,4 @@
-# Text Queries 
+# Text Queries
 
 | [KT Search Manual](README.md) | Previous: [Search and Queries](Search.md) | Next: [Term Level Queries](TermLevelQueries.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

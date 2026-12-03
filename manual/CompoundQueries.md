@@ -1,4 +1,4 @@
-# Compound Queries 
+# Compound Queries
 
 | [KT Search Manual](README.md) | Previous: [Term Level Queries](TermLevelQueries.md) | Next: [Geo Spatial Queries](GeoQueries.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

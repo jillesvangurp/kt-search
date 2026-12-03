@@ -1,4 +1,4 @@
-# Highlighting 
+# Highlighting
 
 | [KT Search Manual](README.md) | Previous: [Join Queries](JoinQueries.md) | Next: [Reusing your Query logic](ReusableSearchQueries.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
@@ -20,7 +20,7 @@ client.search(indexName) {
 ```
 
 {
-    "took": 66,
+    "took": 64,
     "_shards": {
         "total": 1,
         "successful": 1,
@@ -80,7 +80,7 @@ client.search(indexName) {
 ```
 
 {
-    "took": 35,
+    "took": 26,
     "_shards": {
         "total": 1,
         "successful": 1,

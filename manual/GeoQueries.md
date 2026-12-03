@@ -1,4 +1,4 @@
-# Geo Spatial Queries 
+# Geo Spatial Queries
 
 | [KT Search Manual](README.md) | Previous: [Compound Queries](CompoundQueries.md) | Next: [Specialized Queries](SpecializedQueries.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

@@ -1,4 +1,4 @@
-# Creating Data Streams 
+# Creating Data Streams
 
 | [KT Search Manual](README.md) | Previous: [Efficiently Ingest Content Using Bulk Indexing](BulkIndexing.md) | Next: [KNN Search](KnnSearch.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |

@@ -1,4 +1,4 @@
-# Jupyter Notebooks 
+# Jupyter Notebooks
 
 | [KT Search Manual](README.md) | Previous: [Using Kotlin Scripting](Scripting.md) | Next: [Migrating from the old Es Kotlin Client](Migrating.md) |
 | [Github](https://github.com/jillesvangurp/kt-search) | &copy; Jilles van Gurp |  |
