@@ -45,37 +45,6 @@ fun customQuery(name: String, block: JsonDsl.() -> Unit): ESQuery {
     return q
 }
 
-class KnnQuery(
-    field: String,
-    queryVector: List<Double>,
-    k: Int = 10,
-    numCandidates: Int = k,
-    block: (JsonDsl.() -> Unit)? = null
-) : JsonDsl() {
-    init {
-        this["field"] = field
-        this["query_vector"] = queryVector
-        this["k"] = k
-        this["num_candidates"] = numCandidates
-        block?.let { this.apply(it) }
-    }
-
-    constructor(
-        field: KProperty<*>,
-        queryVector: List<Double>,
-        k: Int = 10,
-        numCandidates: Int = k,
-        block: (JsonDsl.() -> Unit)? = null
-    ) :
-            this(
-                field = field.name,
-                queryVector = queryVector,
-                k = k,
-                numCandidates = numCandidates,
-                block = block
-            )
-}
-
 @Suppress("UNCHECKED_CAST")
 class SearchDSL : JsonDsl(), QueryClauses {
     var from: Int by property()
@@ -108,7 +77,11 @@ class SearchDSL : JsonDsl(), QueryClauses {
             this["post_filter"] = value.wrapWithName()
         }
 
+    /** A single top-level Elasticsearch kNN search. */
     var knn by property<KnnQuery>()
+
+    /** An Elasticsearch retriever tree used in place of `query` and `knn`. */
+    var retriever by property<ElasticRetriever>()
     var aggs: JsonDsl
         get() = this["aggs"] as JsonDsl
         set(value) {

@@ -36,7 +36,7 @@ enum class ManualPages(title: String = "") {
     BulkIndexing("Efficiently Ingest Content Using Bulk Indexing"),
     IndexManagement("Indices, Settings, Mappings, and Aliases"),
     DataStreams("Creating Data Streams"),
-    KnnSearch("KNN Search"),
+    KnnSearch("Dense, Sparse, and Hybrid Vector Search"),
     Migrating("Migrating from the old Es Kotlin Client"),
     ExtendingTheDSL("Extending the Json DSLs"),
     Scripting("Using Kotlin Scripting"),
