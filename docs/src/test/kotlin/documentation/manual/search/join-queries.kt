@@ -2,14 +2,15 @@ package documentation.manual.search
 
 import com.jillesvangurp.ktsearch.createIndex
 import com.jillesvangurp.ktsearch.deleteIndex
-import com.jillesvangurp.ktsearch.parseHits
+import com.jillesvangurp.ktsearch.ids
 import com.jillesvangurp.ktsearch.repository.repository
 import com.jillesvangurp.ktsearch.search
-import com.jillesvangurp.searchdsls.mappingdsl.IndexSettingsAndMappingsDSL
+import com.jillesvangurp.ktsearch.searchHits
 import com.jillesvangurp.searchdsls.querydsl.hasChild
 import com.jillesvangurp.searchdsls.querydsl.hasParent
 import com.jillesvangurp.searchdsls.querydsl.matchAll
 import com.jillesvangurp.searchdsls.querydsl.parentId
+import documentation.printStdOut
 import documentation.sourceGitRepository
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -30,7 +31,7 @@ val joinQueriesMd = sourceGitRepository.md {
         val parent2 = "parent-2"
         val child1 = "child-1"
 
-        val mapping = IndexSettingsAndMappingsDSL().apply {
+        client.createIndex(indexName) {
             mappings(dynamicEnabled = false) {
                 text("name")
                 join("joinField") {
@@ -38,8 +39,6 @@ val joinQueriesMd = sourceGitRepository.md {
                 }
             }
         }
-
-        client.createIndex(indexName, mapping)
 
         val repo = client.repository(indexName, TestDoc.serializer())
 
@@ -93,14 +92,13 @@ val joinQueriesMd = sourceGitRepository.md {
                 Return all documents that have a child that matches the query
             """.trimIndent()
             example {
-                client.search(indexName) {
-                    query = hasChild("") {
+                val response = client.search(indexName) {
+                    query = hasChild("child") {
                         query = matchAll()
                     }
-                }.parseHits(TestDoc.serializer()).map {
-                    it.name
                 }
-            }
+                println(response.ids)
+            }.printStdOut(this)
         }
 
         section("Has Parent") {
@@ -108,14 +106,13 @@ val joinQueriesMd = sourceGitRepository.md {
                 Return all documents that have a parent that matches the query
             """.trimIndent()
             example {
-                client.search(indexName) {
-                    query = hasParent("") {
+                val response = client.search(indexName) {
+                    query = hasParent("parent") {
                         query = matchAll()
                     }
-                }.parseHits(TestDoc.serializer()).map {
-                    it.name
                 }
-            }
+                println(response.ids)
+            }.printStdOut(this)
         }
 
         section("Inner Hits") {
@@ -123,29 +120,28 @@ val joinQueriesMd = sourceGitRepository.md {
                 Return matching documents with inner hits of matching children
             """.trimIndent()
             example {
-                client.search(indexName) {
-                    query = hasChild("") {
+                val response = client.search(indexName) {
+                    query = hasChild("child") {
                         query = matchAll()
                         innerHits()
                     }
-                }.parseHits(TestDoc.serializer()).map {
-                    it.name
                 }
-            }
+                val parent = response.searchHits.single()
+                val children = parent.innerHits?.get("child")?.hits?.hits.orEmpty()
+                println(children.map { it.id })
+            }.printStdOut(this)
 
             +"""
                You can also add options to inner_hits such as name: 
             """.trimIndent()
             example {
                 client.search(indexName) {
-                    query = hasChild("") {
+                    query = hasChild("child") {
                         query = matchAll()
                         innerHits {
                             name = "child-inner-hits"
                         }
                     }
-                }.parseHits(TestDoc.serializer()).map {
-                    it.name
                 }
             }
         }
@@ -155,12 +151,11 @@ val joinQueriesMd = sourceGitRepository.md {
                 Returns child documents joined to a specific parent document.
             """.trimIndent()
             example {
-                client.search(indexName) {
-                    query = parentId(type = "child", id = "parent1")
-                }.parseHits(TestDoc.serializer()).map {
-                    it.name
+                val response = client.search(indexName) {
+                    query = parentId(type = "child", id = "parent-1")
                 }
-            }
+                println(response.ids)
+            }.printStdOut(this)
         }
     }
 }

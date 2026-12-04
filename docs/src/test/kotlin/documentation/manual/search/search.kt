@@ -1,9 +1,9 @@
 package documentation.manual.search
 
-import com.jillesvangurp.jsondsl.JsonDsl
 import com.jillesvangurp.jsondsl.withJsonDsl
 import com.jillesvangurp.ktsearch.*
 import com.jillesvangurp.searchdsls.querydsl.bool
+import com.jillesvangurp.searchdsls.querydsl.customQuery
 import com.jillesvangurp.searchdsls.querydsl.matchAll
 import com.jillesvangurp.searchdsls.querydsl.matchPhrasePrefix
 import com.jillesvangurp.searchdsls.querydsl.term
@@ -102,23 +102,16 @@ val searchMd = sourceGitRepository.md {
             - ${ManualPages.Aggregations.page.mdLink}
             - ${ManualPages.DeepPaging.page.mdLink}
             
-            Most commonly used query types are supported
-            and anything that isn't supported, you can still add by using the map functionality.          
-            For example, this is how you would construct the term query using the underlying map:
+            Use `customQuery` for a query type without a dedicated DSL function.
+            This example uses a `term` query to show how the JSON body is built.
         """.trimIndent()
         example {
             client.search(indexName) {
-                // you can assign maps, lists, primitives, etc.
-                this["query"] = mapOf(
-                    // JsonDsl is what the SearchDsl uses as its basis.
-                    "term" to withJsonDsl {
-                        // and withJsonDsl is just short for this:
-                        this[TestDoc::tags.name] = JsonDsl().apply {
-                            this["value"] = "legumes"
-                        }
-                        // the advantage over a map is more flexible put functions
+                query = customQuery("term") {
+                    this[TestDoc::tags.name] = withJsonDsl {
+                        this["value"] = "legumes"
                     }
-                )
+                }
             }.ids
         }.let {
             +"""

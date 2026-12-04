@@ -78,16 +78,14 @@ ensureIndexExists(
   readAlias = properties.indices.petsRead,
   writeAlias = properties.indices.petsWrite,
   repository = petsRepository,
-  mappingBuilder = this::petsMapping
-)
+) { petsMapping() }
 
 ensureIndexExists(
   indexName = properties.indices.petSearchIndex,
   readAlias = properties.indices.petSearchRead,
   writeAlias = properties.indices.petSearchWrite,
   repository = petSearchRepository,
-  mappingBuilder = this::petSearchMapping
-)
+) { petSearchMapping() }
 ```
 
 Raw documents live in `pets` with a strict mapping; the
@@ -191,7 +189,7 @@ val filters = collectFilters(animal, breed, sex, ageRange, priceRange)
 // translate that into a bool query with filters and a dis_max clause
 // that mixes best_fields and phrase_prefix matches to keep results
 // relevant even with typos.
-val response = rawSearch<PetSearchDocument>(
+val response = searchClient.search(
   target = properties.indices.petSearchRead
 ) {
   from = 0

@@ -2,9 +2,9 @@
 
 package documentation.manual.search
 
-import com.jillesvangurp.jsondsl.json
 import com.jillesvangurp.ktsearch.Aggregations
 import com.jillesvangurp.ktsearch.BucketAggregationResult
+import com.jillesvangurp.ktsearch.DoubleValueAggregationResult
 import com.jillesvangurp.ktsearch.FilterAggregationResult
 import com.jillesvangurp.ktsearch.Refresh
 import com.jillesvangurp.ktsearch.bulk
@@ -56,7 +56,6 @@ import com.jillesvangurp.searchdsls.querydsl.MinAgg
 import com.jillesvangurp.searchdsls.querydsl.PercentileRanksAgg
 import com.jillesvangurp.searchdsls.querydsl.PercentilesAgg
 import com.jillesvangurp.searchdsls.querydsl.Script
-import com.jillesvangurp.searchdsls.querydsl.SearchDSL
 import com.jillesvangurp.searchdsls.querydsl.SortOrder
 import com.jillesvangurp.searchdsls.querydsl.StatsAgg
 import com.jillesvangurp.searchdsls.querydsl.TermsAgg
@@ -333,8 +332,9 @@ val aggregationsMd = sourceGitRepository.md {
             
             In the examples below, we'll reuse the same geo points we used in the ${ManualPages.GeoQueries.publicLink} documentation:
         """
-        val points = runBlocking {
-            createGeoPoints(indexName)
+        val geoIndex = "docs-geo-aggs-demo"
+        runBlocking {
+            createGeoPoints(geoIndex)
         }
         createGeoPointsDoc()
         +"""
@@ -343,7 +343,7 @@ val aggregationsMd = sourceGitRepository.md {
         """.trimIndent()
 
         example {
-            val response = client.search(indexName) {
+            val response = client.search(geoIndex) {
                 resultSize = 0
                 agg("grid", GeoTileGridAgg(TestGeoDoc::point.name, 13)) {
                     agg("centroid", GeoCentroidAgg(TestGeoDoc::point.name))
@@ -761,20 +761,24 @@ val aggregationsMd = sourceGitRepository.md {
         """.trimIndent()
 
         example {
-            val metricsDsl = SearchDSL().apply {
-                agg("average_duration", AvgAgg(field = "duration"))
-                agg("duration_count", ValueCountAgg(field = "duration", missing = 0))
-                agg("duration_stats", StatsAgg(field = "duration"))
+            val response = repo.search {
+                resultSize = 0
+                agg("average_duration", AvgAgg(MockDoc::durationMs))
                 agg(
-                    "duration_extended_stats",
+                    "duration_count",
+                    ValueCountAgg(MockDoc::durationMs, missing = 0),
+                )
+                agg("duration_stats", StatsAgg(MockDoc::durationMs))
+                agg(
+                    "duration_seconds_stats",
                     ExtendedStatsAgg(
-                        script = Script.create { source = "doc['duration'].value" },
-                        missing = 0
+                        field = MockDoc::durationMs,
+                        script = Script.create { source = "_value / 1000.0" },
                     )
                 )
             }
 
-            println(metricsDsl.json(true))
+            println(DEFAULT_PRETTY_JSON.encodeToString(response.aggregations))
         }.printStdOut(this)
 
         section("Filter aggregations") {
@@ -834,7 +838,8 @@ val aggregationsMd = sourceGitRepository.md {
             You can chain multiple pipelines together, mixing them with bucket aggregations to keep queries compact.
         """.trimIndent()
         example {
-            val pipelineAggQuery = SearchDSL().apply {
+            val response = repo.search {
+                resultSize = 0
                 agg(
                     "events_per_day",
                     DateHistogramAgg(
@@ -845,11 +850,10 @@ val aggregationsMd = sourceGitRepository.md {
                     agg("per_color", TermsAgg(MockDoc::color))
                     agg("first_event", MinAgg(MockDoc::timestamp))
                     agg("per_day_change", DerivativeAgg {
-                        bucketsPath = "first_event"
-                        gapPolicy = "skip"
+                        bucketsPath = "_count"
                     })
                     agg("rolling_events", CumulativeSumAgg {
-                        bucketsPath = "first_event"
+                        bucketsPath = "_count"
                     })
                     agg("recent_activity", BucketSelectorAgg {
                         bucketsPath = BucketsPath {
@@ -857,12 +861,19 @@ val aggregationsMd = sourceGitRepository.md {
                             this["count"] = "_count"
                         }
                         script = "params.count > 0 && params.first != null"
-                        gapPolicy = "insert_zeros"
                     })
                 }
             }
 
-            println(DEFAULT_PRETTY_JSON.encodeToString(pipelineAggQuery))
+            val days = response.aggregations.dateHistogramResult("events_per_day")
+            for (day in days.parsedBuckets) {
+                val count = day.parsed.docCount
+                val total = day.aggregations
+                    .getAggResult<DoubleValueAggregationResult>("rolling_events")
+                    .value.toLong()
+                val date = day.parsed.keyAsString.substringBefore('T')
+                println("$date: events=$count, cumulative=$total")
+            }
         }.printStdOut(this)
     }
     section("Extending the Aggregation support") {

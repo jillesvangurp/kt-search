@@ -13,8 +13,11 @@ import com.jillesvangurp.ktsearch.parsedBuckets
 import com.jillesvangurp.ktsearch.post
 import com.jillesvangurp.ktsearch.rangesResult
 import com.jillesvangurp.ktsearch.repository.IndexRepository
+import com.jillesvangurp.ktsearch.search
+import com.jillesvangurp.ktsearch.searchHits
 import com.jillesvangurp.ktsearch.snakeCase
 import com.jillesvangurp.ktsearch.termsResult
+import com.jillesvangurp.ktsearch.total
 import com.jillesvangurp.ktsearch.updateAliases
 import com.jillesvangurp.searchdsls.mappingdsl.IndexSettingsAndMappingsDSL
 import com.jillesvangurp.searchdsls.querydsl.AggRange
@@ -50,6 +53,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.decodeFromStream
 import org.springframework.stereotype.Service
 
@@ -129,16 +133,14 @@ class PetStoreService(
             readAlias = properties.indices.petsRead,
             writeAlias = properties.indices.petsWrite,
             repository = petsRepository,
-            mappingBuilder = this::petsMapping
-        )
+        ) { petsMapping() }
 
         ensureIndexExists(
             indexName = properties.indices.petSearchIndex,
             readAlias = properties.indices.petSearchRead,
             writeAlias = properties.indices.petSearchWrite,
             repository = petSearchRepository,
-            mappingBuilder = this::petSearchMapping
-        )
+        ) { petSearchMapping() }
         // end ENSURE_INDICES
     }
 
@@ -147,14 +149,14 @@ class PetStoreService(
         readAlias: String,
         writeAlias: String,
         repository: IndexRepository<*>,
-        mappingBuilder: () -> IndexSettingsAndMappingsDSL
+        mapping: IndexSettingsAndMappingsDSL.() -> Unit,
     ) {
         // Ask Elasticsearch which indices the read alias points to. If nothing
         // is returned we know we must create both the index and its aliases.
         val aliasExists = searchClient.getIndexesForAlias(readAlias).isNotEmpty()
         if (!aliasExists) {
             logger.info { "Creating index $indexName with aliases $readAlias / $writeAlias" }
-            repository.createIndex(indexName, mappingBuilder())
+            repository.createIndex(indexName, block = mapping)
             searchClient.updateAliases {
                 addAliasForIndex(indexName, readAlias)
                 addAliasForIndex(indexName, writeAlias)
@@ -162,7 +164,7 @@ class PetStoreService(
         }
     }
 
-    private fun petsMapping(): IndexSettingsAndMappingsDSL = IndexSettingsAndMappingsDSL().apply {
+    private fun IndexSettingsAndMappingsDSL.petsMapping() {
         // begin PETS_MAPPING
         settings {
             shards = 1
@@ -183,7 +185,7 @@ class PetStoreService(
         // end PETS_MAPPING
     }
 
-    private fun petSearchMapping(): IndexSettingsAndMappingsDSL = IndexSettingsAndMappingsDSL().apply {
+    private fun IndexSettingsAndMappingsDSL.petSearchMapping() {
         // begin SEARCH_MAPPING
         settings {
             shards = 1
@@ -213,10 +215,10 @@ class PetStoreService(
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun loadSamplePetsIfEmpty(sampleStream: InputStream) {
         // Cheap guard so we don't re-import the bundle with every restart.
-        val current = rawSearch<PetSearchDocument>(
+        val current = searchClient.search(
             target = properties.indices.petSearchRead
         ) { resultSize = 0 }
-        val total = current.hits.total.value
+        val total = current.total
         if (total > 0) {
             logger.info { "Skipping import; pet search index already has $total docs" }
             return
@@ -270,7 +272,7 @@ class PetStoreService(
             .firstOrNull()
         val targetIndex = nextVersionedIndexName(properties.indices.petSearchIndex)
 
-        petSearchRepository.createIndex(targetIndex, petSearchMapping())
+        petSearchRepository.createIndex(targetIndex) { petSearchMapping() }
 
         // Point writes at the new index first to keep mutations flowing.
         searchClient.updateAliases {
@@ -352,7 +354,7 @@ class PetStoreService(
         // translate that into a bool query with filters and a dis_max clause
         // that mixes best_fields and phrase_prefix matches to keep results
         // relevant even with typos.
-        val response = rawSearch<PetSearchDocument>(
+        val response = searchClient.search(
             target = properties.indices.petSearchRead
         ) {
             from = 0
@@ -406,13 +408,14 @@ class PetStoreService(
         }
         // end SEARCH_PETS
 
-        val results = response.hits.hits.mapNotNull { hit ->
-            hit.source?.let { doc ->
-                PetSearchResult(
-                    pet = doc,
-                    highlights = hit.highlight ?: emptyMap()
-                )
+        val results = response.searchHits.filter { it.source != null }.map { hit ->
+            val highlights = hit.highlight?.let {
+                searchClient.json.decodeFromJsonElement<Map<String, List<String>>>(it)
             }
+            PetSearchResult(
+                pet = hit.parseHit<PetSearchDocument>(searchClient.json),
+                highlights = highlights.orEmpty(),
+            )
         }
 
         val facets = SearchFacets(
@@ -429,8 +432,8 @@ class PetStoreService(
         )
 
         return PetSearchResponse(
-            total = response.hits.total.value,
-            tookMs = response.took,
+            total = response.total,
+            tookMs = response.took ?: 0,
             results = results,
             facets = facets
         )
@@ -448,7 +451,7 @@ class PetStoreService(
         priceRange: String?
     ): DashboardResponse {
         val filters = collectFilters(animal, breed, sex, ageRange, priceRange)
-        val response = rawSearch<PetSearchDocument>(
+        val response = searchClient.search(
             target = properties.indices.petSearchRead
         ) {
             from = 0
@@ -659,43 +662,6 @@ class PetStoreService(
             .withZone(ZoneOffset.UTC)
             .format(Instant.now())
         return "$base-v$timestamp-${UUID.randomUUID()}"
-    }
-
-    @Serializable
-    private data class RawTotal(val value: Long = 0)
-
-    @Serializable
-    private data class RawHits<T>(
-        val total: RawTotal = RawTotal(),
-        val hits: List<RawHit<T>> = emptyList()
-    )
-
-    @Serializable
-    private data class RawHit<T>(
-        @SerialName("_id") val id: String,
-        @SerialName("_source") val source: T? = null,
-        val highlight: Map<String, List<String>>? = null
-    )
-
-    @Serializable
-    private data class RawSearchResponse<T>(
-        val hits: RawHits<T> = RawHits(),
-        val aggregations: Aggregations? = null,
-        val took: Long = 0
-    )
-
-    private suspend inline fun <reified T> rawSearch(
-        target: String,
-        crossinline block: SearchDSL.() -> Unit = {}
-    ): RawSearchResponse<T> {
-        val dsl = SearchDSL().apply(block)
-        // This bypasses the repository helper so we can access highlights and
-        // raw aggregation buckets exactly as returned by Elasticsearch.
-        val response = searchClient.restClient.post {
-            path(target, "_search")
-            json(dsl)
-        }.getOrThrow()
-        return searchClient.json.decodeFromString(response.text)
     }
 
     @OptIn(ExperimentalSerializationApi::class)

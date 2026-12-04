@@ -15,13 +15,13 @@ val whatIsKtSearchMd = sourceGitRepository.md {
     includeMdFile("whatisktsearch.md")
 }
 
-private val quickstart = File("../examples/first-search")
+internal val firstSearchProject = File("../examples/first-search")
 
 val gettingStartedMd = sourceGitRepository.md {
     +"""
-        Run a Kotlin program that indexes three books, searches by title, and
-        filters by category. It creates a temporary index and deletes it
-        when it finishes.
+        Run a Kotlin program that indexes three books, searches by title with
+        a category filter, and counts books by category. It deletes its
+        temporary index when it finishes.
 
         You need Java 17 or newer and a local Elasticsearch or OpenSearch
         cluster. The commands below use the Gradle wrapper in the
@@ -57,7 +57,8 @@ val gettingStartedMd = sourceGitRepository.md {
         client.close()
     }
 
-    result shouldBe "Apple pie"
+    result.title shouldBe "Apple pie"
+    result.counts shouldBe mapOf("recipes" to 2L, "gardening" to 1L)
 
     section("Run the example") {
         +"""
@@ -69,10 +70,12 @@ val gettingStartedMd = sourceGitRepository.md {
             ./gradlew -p examples/first-search run
             ```
 
-            The program prints:
+            The program prints the matching title followed by the counts.
 
             ```text
-            $result
+            ${result.title}
+            recipes: ${result.counts.getValue("recipes")}
+            gardening: ${result.counts.getValue("gardening")}
             ```
 
             If you started the Docker container above, stop it with
@@ -84,10 +87,11 @@ val gettingStartedMd = sourceGitRepository.md {
         +"""
             `title` is a text field for full-text search. `category` is a
             keyword field for exact filters. The bulk call waits for a
-            refresh so the new books are visible to the search.
+            refresh so the new books are visible to the search. The terms
+            aggregation returns one count per category across the whole index.
         """.trimIndent()
         mdCodeBlock(
-            quickstart.resolve("src/main/kotlin/FirstSearch.kt").readText().trimEnd(),
+            firstSearchProject.resolve("src/main/kotlin/FirstSearch.kt").readText().trimEnd(),
             type = "kotlin",
             wrap = true,
         )
@@ -100,7 +104,7 @@ val gettingStartedMd = sourceGitRepository.md {
             program defines a `@Serializable` class.
         """.trimIndent()
         mdCodeBlock(
-            quickstart.resolve("build.gradle.kts").readText().trimEnd(),
+            firstSearchProject.resolve("build.gradle.kts").readText().trimEnd(),
             type = "kotlin",
             wrap = true,
         )

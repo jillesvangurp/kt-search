@@ -42,6 +42,17 @@ class PetStoreServiceTest {
         search.total.shouldBeGreaterThan(10)
         val dogCount = search.facets.animals["dog"] ?: 0L
         dogCount.shouldBeGreaterThan(0)
+
+        val filtered = petStoreService.searchPets(
+            searchText = "samoyed",
+            animal = "dog",
+            breed = null,
+            sex = null,
+            ageRange = null,
+            priceRange = null,
+        )
+        val chewie = filtered.results.single { it.pet.name == "Chewie" }
+        chewie.highlights["breed"] shouldBe listOf("<mark>Samoyed</mark>")
     }
 
     @Test

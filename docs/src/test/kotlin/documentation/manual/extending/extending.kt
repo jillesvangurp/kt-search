@@ -192,13 +192,14 @@ val extendingMd = sourceGitRepository.md {
             Since, mostly you will have Kotlin data classes for your document models, there is a variant of the term 
             function that takes a `KProperty`. This allows you to use property references.
                        
-            Here's an example of how you can use the term query:
+            Use `constructQueryClause` to build a standalone clause for reuse in
+            search requests.
         """.trimIndent()
 
         example {
-            SearchDSL().apply {
-                data class MyDoc(val keyword: String)
-                query = bool {
+            data class MyDoc(val keyword: String)
+            val clause = constructQueryClause {
+                bool {
                     should(
                         term("keyword", "foo") {
                             boost = 2.0
@@ -212,6 +213,9 @@ val extendingMd = sourceGitRepository.md {
                         term(MyDoc::keyword, "foo")
                     )
                 }
+            }
+            withJsonDsl {
+                this["query"] = clause.wrapWithName()
             }.json(pretty = true)
         }
 

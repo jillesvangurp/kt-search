@@ -1,10 +1,4 @@
-- [Run your first search](https://jillesvangurp.github.io/kt-search/manual/GettingStarted.html)
-  with a small JVM Gradle project and a local cluster.
-- [Explore the Spring Boot demo](petstore-demo/README.md) to see filters,
-  highlights, dashboard aggregations, and a separate search index in one app.
-- [Check compatibility](https://jillesvangurp.github.io/kt-search/manual/Compatibility.html)
-  for your engine and Kotlin target.
-- [Install the CLI](ktsearch-cli/README.md) to inspect a cluster, query an index,
-  or run maintenance from the shell.
-
-## A Kotlin query
+The client uses Ktor by default. You can configure your own HTTP transport or
+use the query and mapping DSLs on their own to build request JSON. The
+[compatibility guide](https://jillesvangurp.github.io/kt-search/manual/Compatibility.html)
+covers JVM, JavaScript, Wasm, native targets, and engine-specific features.

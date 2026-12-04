@@ -8,7 +8,11 @@ import com.jillesvangurp.ktsearch.createIndex
 import com.jillesvangurp.ktsearch.deleteIndex
 import com.jillesvangurp.ktsearch.index
 import com.jillesvangurp.ktsearch.parseHits
+import com.jillesvangurp.ktsearch.parsedBuckets
 import com.jillesvangurp.ktsearch.search
+import com.jillesvangurp.ktsearch.termsResult
+import com.jillesvangurp.searchdsls.querydsl.TermsAgg
+import com.jillesvangurp.searchdsls.querydsl.agg
 import com.jillesvangurp.searchdsls.querydsl.bool
 import com.jillesvangurp.searchdsls.querydsl.match
 import com.jillesvangurp.searchdsls.querydsl.term
@@ -19,17 +23,23 @@ import java.util.UUID
 @Serializable
 data class Book(val title: String, val category: String)
 
+data class BookSearchResult(val title: String, val counts: Map<String, Long>)
+
 fun main() = runBlocking {
     val port = System.getenv("KTSEARCH_PORT")?.toInt() ?: 9200
     val client = SearchClient(KtorRestClient(port = port))
     try {
-        println(firstSearch(client))
+        val result = firstSearch(client)
+        println(result.title)
+        result.counts.forEach { (category, count) ->
+            println("$category: $count")
+        }
     } finally {
         client.close()
     }
 }
 
-suspend fun firstSearch(client: SearchClient): String {
+suspend fun firstSearch(client: SearchClient): BookSearchResult {
     val index = "kt-search-first-${UUID.randomUUID()}"
     client.createIndex(index) {
         settings {
@@ -53,7 +63,14 @@ suspend fun firstSearch(client: SearchClient): String {
                 filter(term(Book::category, "recipes"))
             }
         }
-        return results.parseHits<Book>().single().title
+        val title = results.parseHits<Book>().single().title
+        val categories = client.search(index) {
+            resultSize = 0
+            agg("by_category", TermsAgg(Book::category))
+        }
+        val counts = categories.aggregations.termsResult("by_category")
+            .parsedBuckets.associate { it.parsed.key to it.parsed.docCount }
+        return BookSearchResult(title, counts)
     } finally {
         client.deleteIndex(index)
     }

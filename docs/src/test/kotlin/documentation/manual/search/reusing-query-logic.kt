@@ -34,8 +34,8 @@ val reusingQueryLogicMd = sourceGitRepository.md {
     }
 
     +"""
-        In this example, bool, and match are all extension functions on `QueryClauses` and 
-        the receiver block has a `this` of type `SearchDSL`, which implements `QueryClauses`.
+        `bool`, `term`, and `matchPhrase` are extensions on `QueryClauses`.
+        The `search` block receives a `SearchDSL`, which implements that interface.
     """
 
     section("Adding some logic") {
@@ -100,14 +100,14 @@ val reusingQueryLogicMd = sourceGitRepository.md {
                 })
 
             client.search(indexName) {
-                bool {
+                query = bool {
                     filter(timeTagClause())
                     must(matchPhrase(TestDoc::name, "best thing ever"))
                 }
             }
 
             client.search(indexName) {
-                bool {
+                query = bool {
                     filter(timeTagClause())
                     must(matchPhrase(TestDoc::name, "something I need"))
                 }
@@ -140,7 +140,7 @@ val reusingQueryLogicMd = sourceGitRepository.md {
             val qb = MyFancyQueryBuilder()
 
             client.search(indexName) {
-                bool {
+                query = bool {
                     filter(qb.timeTagClause())
                     must(matchPhrase(TestDoc::name, "best thing ever"))
                 }
