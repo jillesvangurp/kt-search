@@ -20,7 +20,7 @@ client.search(indexName) {
 ```
 
 {
-    "took": 63,
+    "took": 72,
     "_shards": {
         "total": 1,
         "successful": 1,
@@ -80,7 +80,7 @@ client.search(indexName) {
 ```
 
 {
-    "took": 19,
+    "took": 29,
     "_shards": {
         "total": 1,
         "successful": 1,

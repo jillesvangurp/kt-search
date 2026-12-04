@@ -21,8 +21,8 @@ client.search(indexName) {
 }
 ```
 
-In this example, bool, and match are all extension functions on `QueryClauses` and 
-the receiver block has a `this` of type `SearchDSL`, which implements `QueryClauses`.
+`bool`, `term`, and `matchPhrase` are extensions on `QueryClauses`.
+The `search` block receives a `SearchDSL`, which implements that interface.
 
 ## Adding some logic
 
@@ -80,14 +80,14 @@ fun QueryClauses.timeTagClause() = term(TestDoc::tags,
   })
 
 client.search(indexName) {
-  bool {
+  query = bool {
     filter(timeTagClause())
     must(matchPhrase(TestDoc::name, "best thing ever"))
   }
 }
 
 client.search(indexName) {
-  bool {
+  query = bool {
     filter(timeTagClause())
     must(matchPhrase(TestDoc::name, "something I need"))
   }
@@ -118,7 +118,7 @@ class MyFancyQueryBuilder {
 val qb = MyFancyQueryBuilder()
 
 client.search(indexName) {
-  bool {
+  query = bool {
     filter(qb.timeTagClause())
     must(matchPhrase(TestDoc::name, "best thing ever"))
   }

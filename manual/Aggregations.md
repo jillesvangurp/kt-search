@@ -118,7 +118,7 @@ This prints:
 
 ```text
 {
-  "took": 89,
+  "took": 27,
   "_shards": {
     "total": 1,
     "successful": 1,
@@ -363,7 +363,7 @@ client.bulk(target = indexName) {
 The main bucket aggregation for geo spatial information is the `geotile_grid` aggregation:
 
 ```kotlin
-val response = client.search(indexName) {
+val response = client.search(geoIndex) {
   resultSize = 0
   agg("grid", GeoTileGridAgg(TestGeoDoc::point.name, 13)) {
     agg("centroid", GeoCentroidAgg(TestGeoDoc::point.name))
@@ -386,7 +386,7 @@ This prints:
 
 ```text
 {
-  "took": 32,
+  "took": 34,
   "_shards": {
     "total": 1,
     "successful": 1,
@@ -579,10 +579,10 @@ response.aggregations
 This prints:
 
 ```text
+1796342400000 => 1
 1796256000000 => 1
 1796169600000 => 1
 1796083200000 => 1
-1795996800000 => 1
 ```
 
 ## Other aggregations
@@ -619,7 +619,7 @@ This prints:
 
 ```text
 {
-  "took": 9,
+  "took": 33,
   "_shards": {
     "total": 1,
     "successful": 1,
@@ -643,11 +643,11 @@ This prints:
         },
         {
           "key": 2.0,
-          "doc_count": 0
+          "doc_count": 1
         },
         {
           "key": 12.0,
-          "doc_count": 0
+          "doc_count": 2
         },
         {
           "key": 22.0,
@@ -750,7 +750,6 @@ println(
 This prints:
 
 ```text
-2026-11-03T00:00:00.000Z: 0
 2026-11-04T00:00:00.000Z: 0
 2026-11-05T00:00:00.000Z: 0
 2026-11-06T00:00:00.000Z: 0
@@ -771,24 +770,41 @@ This prints:
 2026-11-21T00:00:00.000Z: 0
 2026-11-22T00:00:00.000Z: 0
 2026-11-23T00:00:00.000Z: 0
-2026-11-24T00:00:00.000Z: 0
+2026-11-24T00:00:00.000Z: 2
 2026-11-25T00:00:00.000Z: 0
 2026-11-26T00:00:00.000Z: 0
 2026-11-27T00:00:00.000Z: 0
 2026-11-28T00:00:00.000Z: 0
-2026-11-29T00:00:00.000Z: 0
+2026-11-29T00:00:00.000Z: 1
 2026-11-30T00:00:00.000Z: 0
 2026-12-01T00:00:00.000Z: 0
 2026-12-02T00:00:00.000Z: 0
-2026-12-03T00:00:00.000Z: 0
-2026-12-04T00:00:00.000Z: 0
+2026-12-03T00:00:00.000Z: 1
+2026-12-04T00:00:00.000Z: 1
 2026-12-05T00:00:00.000Z: 0
 2026-12-06T00:00:00.000Z: 0
 2026-12-07T00:00:00.000Z: 0
 2026-12-08T00:00:00.000Z: 0
 2026-12-09T00:00:00.000Z: 0
 2026-12-10T00:00:00.000Z: 0
-(missing): 5
+2026-12-11T00:00:00.000Z: 0
+green: 2
+  Min: 1.795520710303E12
+  Max: 1.796384710303E12
+  Time span: 8.64E8
+  Top: [1,4]
+red: 2
+  Min: 1.795952710303E12
+  Max: 1.796298310303E12
+  Time span: 3.456E8
+  Top: [2,3]
+(missing): 1
+  Min: 1.795520710303E12
+  Max: 1.795520710303E12
+  Time span: 0.0
+  Top: [5]
+Avg time span: 4.032E8
+Tag cardinality: 4
 ```
 
 ## Percentiles and percentile ranks
@@ -844,9 +860,9 @@ percentileRanks?.forEach { (value, percentile) ->
 This prints:
 
 ```text
-50.0 => null
-100.0 => null
-250.0 => null
+50.0 => 0.0
+100.0 => 46.15384615384615
+250.0 => 100.0
 ```
 
 ## Count products by variant color
@@ -914,50 +930,63 @@ support specifying a `missing` value as well as using scripts instead of raw fie
 want to pre-process values.
 
 ```kotlin
-val metricsDsl = SearchDSL().apply {
-  agg("average_duration", AvgAgg(field = "duration"))
-  agg("duration_count", ValueCountAgg(field = "duration", missing = 0))
-  agg("duration_stats", StatsAgg(field = "duration"))
+val response = repo.search {
+  resultSize = 0
+  agg("average_duration", AvgAgg(MockDoc::durationMs))
   agg(
-    "duration_extended_stats",
+    "duration_count",
+    ValueCountAgg(MockDoc::durationMs, missing = 0),
+  )
+  agg("duration_stats", StatsAgg(MockDoc::durationMs))
+  agg(
+    "duration_seconds_stats",
     ExtendedStatsAgg(
-      script = Script.create { source = "doc['duration'].value" },
-      missing = 0
+      field = MockDoc::durationMs,
+      script = Script.create { source = "_value / 1000.0" },
     )
   )
 }
 
-println(metricsDsl.json(true))
+println(DEFAULT_PRETTY_JSON.encodeToString(response.aggregations))
 ```
 
 This prints:
 
 ```text
 {
-  "aggs": {
-    "average_duration": {
-      "avg": {
-        "field": "duration"
-      }
-    },
-    "duration_count": {
-      "value_count": {
-        "field": "duration",
-        "missing": 0
-      }
-    },
-    "duration_stats": {
-      "stats": {
-        "field": "duration"
-      }
-    },
-    "duration_extended_stats": {
-      "extended_stats": {
-        "missing": 0,
-        "script": {
-          "source": "doc['duration'].value"
-        }
-      }
+  "average_duration": {
+    "value": 127.5
+  },
+  "duration_count": {
+    "value": 5
+  },
+  "duration_stats": {
+    "count": 4,
+    "min": 60.0,
+    "max": 240.0,
+    "avg": 127.5,
+    "sum": 510.0
+  },
+  "duration_seconds_stats": {
+    "count": 4,
+    "min": 0.06,
+    "max": 0.24,
+    "avg": 0.1275,
+    "sum": 0.51,
+    "sum_of_squares": 0.08405,
+    "variance": 0.00475625,
+    "variance_population": 0.00475625,
+    "variance_sampling": 0.0063416666666666665,
+    "std_deviation": 0.0689655711206686,
+    "std_deviation_population": 0.0689655711206686,
+    "std_deviation_sampling": 0.0796345821026686,
+    "std_deviation_bounds": {
+      "upper": 0.26543114224133724,
+      "lower": -0.010431142241337205,
+      "upper_population": 0.26543114224133724,
+      "lower_population": -0.010431142241337205,
+      "upper_sampling": 0.2867691642053372,
+      "lower_sampling": -0.03176916420533721
     }
   }
 }
@@ -989,7 +1018,8 @@ repo.search {
 This prints:
 
 ```text
-filtered: 0
+filtered: 2
+red: 2
 ```
 
 You can also use the filters aggregation to use multiple named filter aggregations at the same time
@@ -1024,7 +1054,8 @@ Pipeline aggregations allow you to reuse metrics from other aggregations and per
 You can chain multiple pipelines together, mixing them with bucket aggregations to keep queries compact.
 
 ```kotlin
-val pipelineAggQuery = SearchDSL().apply {
+val response = repo.search {
+  resultSize = 0
   agg(
     "events_per_day",
     DateHistogramAgg(
@@ -1035,11 +1066,10 @@ val pipelineAggQuery = SearchDSL().apply {
     agg("per_color", TermsAgg(MockDoc::color))
     agg("first_event", MinAgg(MockDoc::timestamp))
     agg("per_day_change", DerivativeAgg {
-      bucketsPath = "first_event"
-      gapPolicy = "skip"
+      bucketsPath = "_count"
     })
     agg("rolling_events", CumulativeSumAgg {
-      bucketsPath = "first_event"
+      bucketsPath = "_count"
     })
     agg("recent_activity", BucketSelectorAgg {
       bucketsPath = BucketsPath {
@@ -1047,18 +1077,28 @@ val pipelineAggQuery = SearchDSL().apply {
         this["count"] = "_count"
       }
       script = "params.count > 0 && params.first != null"
-      gapPolicy = "insert_zeros"
     })
   }
 }
 
-println(DEFAULT_PRETTY_JSON.encodeToString(pipelineAggQuery))
+val days = response.aggregations.dateHistogramResult("events_per_day")
+for (day in days.parsedBuckets) {
+  val count = day.parsed.docCount
+  val total = day.aggregations
+    .getAggResult<DoubleValueAggregationResult>("rolling_events")
+    .value.toLong()
+  val date = day.parsed.keyAsString.substringBefore('T')
+  println("$date: events=$count, cumulative=$total")
+}
 ```
 
 This prints:
 
 ```text
-
+2026-11-24: events=2, cumulative=2
+2026-11-29: events=1, cumulative=3
+2026-12-03: events=1, cumulative=4
+2026-12-04: events=1, cumulative=5
 ```
 
 ## Extending the Aggregation support

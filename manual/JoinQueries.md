@@ -31,7 +31,7 @@ First you need to create an index with a join field mapping and insert some docu
   val parent2 = "parent-2"
   val child1 = "child-1"
 
-  val mapping = IndexSettingsAndMappingsDSL().apply {
+  client.createIndex(indexName) {
     mappings(dynamicEnabled = false) {
       text("name")
       join("joinField") {
@@ -39,8 +39,6 @@ First you need to create an index with a join field mapping and insert some docu
       }
     }
   }
-
-  client.createIndex(indexName, mapping)
 
   val repo = client.repository(indexName, TestDoc.serializer())
 
@@ -68,13 +66,18 @@ First you need to create an index with a join field mapping and insert some docu
 Return all documents that have a child that matches the query
 
 ```kotlin
-client.search(indexName) {
-  query = hasChild("") {
+val response = client.search(indexName) {
+  query = hasChild("child") {
     query = matchAll()
   }
-}.parseHits(TestDoc.serializer()).map {
-  it.name
 }
+println(response.ids)
+```
+
+This prints:
+
+```text
+[parent-1]
 ```
 
 ## Has Parent
@@ -82,13 +85,18 @@ client.search(indexName) {
 Return all documents that have a parent that matches the query
 
 ```kotlin
-client.search(indexName) {
-  query = hasParent("") {
+val response = client.search(indexName) {
+  query = hasParent("parent") {
     query = matchAll()
   }
-}.parseHits(TestDoc.serializer()).map {
-  it.name
 }
+println(response.ids)
+```
+
+This prints:
+
+```text
+[child-1]
 ```
 
 ## Inner Hits
@@ -96,28 +104,33 @@ client.search(indexName) {
 Return matching documents with inner hits of matching children
 
 ```kotlin
-client.search(indexName) {
-  query = hasChild("") {
+val response = client.search(indexName) {
+  query = hasChild("child") {
     query = matchAll()
     innerHits()
   }
-}.parseHits(TestDoc.serializer()).map {
-  it.name
 }
+val parent = response.searchHits.single()
+val children = parent.innerHits?.get("child")?.hits?.hits.orEmpty()
+println(children.map { it.id })
+```
+
+This prints:
+
+```text
+[child-1]
 ```
 
 You can also add options to inner_hits such as name: 
 
 ```kotlin
 client.search(indexName) {
-  query = hasChild("") {
+  query = hasChild("child") {
     query = matchAll()
     innerHits {
       name = "child-inner-hits"
     }
   }
-}.parseHits(TestDoc.serializer()).map {
-  it.name
 }
 ```
 
@@ -126,11 +139,16 @@ client.search(indexName) {
 Returns child documents joined to a specific parent document.
 
 ```kotlin
-client.search(indexName) {
-  query = parentId(type = "child", id = "parent1")
-}.parseHits(TestDoc.serializer()).map {
-  it.name
+val response = client.search(indexName) {
+  query = parentId(type = "child", id = "parent-1")
 }
+println(response.ids)
+```
+
+This prints:
+
+```text
+[child-1]
 ```
 
 

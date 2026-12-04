@@ -115,23 +115,16 @@ The following sections describe (most) of the query dsl:
 - [Aggregations](Aggregations.md)
 - [Deep Paging Using search_after and scroll](DeepPaging.md)
 
-Most commonly used query types are supported
-and anything that isn't supported, you can still add by using the map functionality.          
-For example, this is how you would construct the term query using the underlying map:
+Use `customQuery` for a query type without a dedicated DSL function.
+This example uses a `term` query to show how the JSON body is built.
 
 ```kotlin
 client.search(indexName) {
-  // you can assign maps, lists, primitives, etc.
-  this["query"] = mapOf(
-    // JsonDsl is what the SearchDsl uses as its basis.
-    "term" to withJsonDsl {
-      // and withJsonDsl is just short for this:
-      this[TestDoc::tags.name] = JsonDsl().apply {
-        this["value"] = "legumes"
-      }
-      // the advantage over a map is more flexible put functions
+  query = customQuery("term") {
+    this[TestDoc::tags.name] = withJsonDsl {
+      this["value"] = "legumes"
     }
-  )
+  }
 }.ids
 ```
 

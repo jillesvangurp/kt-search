@@ -195,57 +195,46 @@ val hitsFlow = client.scroll(response)
 println("Found ${hitsFlow.count()} results")
 ```
 
-## Doing it the hard way
+## Manage paging requests manually
 
-If you want to do deep paging manually, this is of course possible. The example 
-below serves as an illustration why you might prefer to use the easy way
-above instead:
+Send a manual PIT search to `_search` with the PIT ID in the body.
+Repeat the query and sort on each page, and forward the last hit's
+sort array as JSON to preserve its types. Close the latest PIT ID
+when finished.
 
 ```kotlin
-// create a point in time
-val pit = client.createPointInTime(indexName,1.minutes)
-val q = SearchDSL().apply {
-  resultSize=2
-
-  query = matchAll()
-
-  // this is not part of the DSL
-  this["pit"] = withJsonDsl  {
-    this["id"] = pit
+var pit = client.createPointInTime(indexName, 1.minutes)
+suspend fun fetchPage(cursor: JsonArray? = null): SearchResponse =
+  client.search(target = null) {
+    resultSize = 2
+    query = matchAll()
+    sort { add(TestDoc::id, SortOrder.ASC) }
+    this["pit"] = withJsonDsl {
+      this["id"] = pit
+      this["keep_alive"] = "60s"
+    }
+    cursor?.let { this["search_after"] = RawJson(it.toString()) }
   }
-  // it's recommended to sort on _shard_doc
-  sort {
-    add("_shard_doc", SortOrder.ASC)
-  }
-}
-// don't specify the index
-// the pit id implies the index
-var resp = client.search(null, q)
 
-var results=resp.hits?.hits?.size ?:0
-// specify from where to continue searching
-resp.hits?.hits?.last()?.sort?.let { sort ->
-  q.searchAfter = sort
-}
-// the response will include a pit id
-resp.pitId?.let { pid ->
-  q["pit"] = withJsonDsl  {
-    this["id"] = pid
-    this["keep_alive"] = "60s"
+try {
+  val first = fetchPage()
+  pit = first.pitId ?: first.pointInTimeId ?: pit
+  var hits = first.searchHits.size
+  first.searchHits.lastOrNull()?.sort?.let { cursor ->
+    val next = fetchPage(cursor)
+    pit = next.pitId ?: next.pointInTimeId ?: pit
+    hits += next.searchHits.size
   }
+  println("Found $hits hits across two pages")
+} finally {
+  client.deletePointInTime(pit)
 }
-// get the next page of results
-resp = client.search(null, q)
-results += resp.hits?.hits?.size ?: 0
-
-// repeat ...
-println("found $results results")
 ```
 
 This prints:
 
 ```text
-found 3 results
+Found 3 hits across two pages
 ```
 
 Like with `search_after` you can also choose to specify scroll ids manually. If you do this,
