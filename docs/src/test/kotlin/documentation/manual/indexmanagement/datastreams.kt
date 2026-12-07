@@ -31,9 +31,9 @@ val dataStreamsMd = sourceGitRepository.md {
             It is advisable to set up index life cycle management (ILM) with data streams. 
             Using ILM, you can automatically roll over indices, shrink them and delete them.
             
-            Index life cycle management is an Elastic only feature. However, Opensearch has a similar 
-            feature, called Index State Management. At this point we do not support this. But pull 
-            requests are welcome for this of course.
+            Elasticsearch uses ILM. OpenSearch uses Index State Management
+            (ISM). The examples below show an Elasticsearch ILM policy and
+            an OpenSearch policy that rolls over and retains backing indexes.
             
             For a full overview of ILM see the Elastic documentation for this.
         """.trimMargin()
@@ -56,6 +56,19 @@ val dataStreamsMd = sourceGitRepository.md {
                         forceMerge(numberOfSegments = 1)
                     }
                 }
+            }
+        }
+
+        example(runExample = false) {
+            client.putIsmPolicy("logs-rollover") {
+                description = "Rotate logs and retain the rolled indexes"
+                defaultState = "write"
+                template("my-logs", priority = 300)
+                state("write") {
+                    rollover(minIndexAge = "1d", minPrimaryShardSize = "20gb")
+                    transitionTo("retained")
+                }
+                state("retained")
             }
         }
     }
@@ -100,8 +113,36 @@ val dataStreamsMd = sourceGitRepository.md {
             }
 
             client.createDataStream("my-logs")
+
+            val stream = client.getDataStreams("my-logs").dataStreams.single()
+            println(stream.indices.last().name)
         }
         cleanup(client)
+    }
+
+    section("Rollover and document readback") {
+        +"""
+            Use `getDataStreams` to enumerate the backing indexes in generation
+            order. The last index is the current write index. Use `rollover` to
+            create a new write index on demand.
+
+            After a write with an unknown outcome, use real-time multi-get on
+            the candidate backing indexes and compare the stored source. Only
+            treat absence as definitive once the original write can no longer
+            complete. A document ID is unique within one backing index.
+        """.trimIndent()
+        example(runExample = false) {
+            client.rollover("my-logs")
+            val stream = client.getDataStreams("my-logs").dataStreams.single()
+            client.mGet(realtime = true) {
+                stream.indices.forEach { backing ->
+                    doc {
+                        index = backing.name
+                        id = "my-log-id"
+                    }
+                }
+            }
+        }
     }
 }
 
