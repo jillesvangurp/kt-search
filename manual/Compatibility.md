@@ -32,7 +32,7 @@ describes JVM test coverage.
 | [PIT paging](DeepPaging.md) | The client accepts Elasticsearch 7–9 and OpenSearch 2–3. Your server release must have a PIT API. The OpenSearch page helper requires a unique sortable field per index. Use scroll on OpenSearch 1. |
 | [Geo-grid queries](GeoQueries.md) | The `geo_grid` query example targets Elasticsearch 8 and 9. |
 | [Vector search](KnnSearch.md) | The manual covers Elasticsearch and OpenSearch separately, with a shared embedding recipe. Check the version requirements for sparse search, hybrid ranking, and inference. |
-| [Data streams and retention](DataStreams.md) | The manual's lifecycle example uses Elasticsearch ILM. The [Logback appender](https://github.com/jillesvangurp/kt-search/tree/master/kt-search-lib-logback) also provides OpenSearch 3 ISM setup. |
+| [Data streams and retention](DataStreams.md) | The manual shows Elasticsearch ILM and OpenSearch ISM policies. The [Logback appender](https://github.com/jillesvangurp/kt-search/tree/master/kt-search-lib-logback) also provides OpenSearch 3 ISM setup. |
 
 See the [client API](https://jillesvangurp.github.io/kt-search/api/) and
 [DSL API](https://jillesvangurp.github.io/kt-search/dsl-api/) for individual
