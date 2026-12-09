@@ -31,9 +31,9 @@ val dataStreamsMd = sourceGitRepository.md {
             It is advisable to set up index life cycle management (ILM) with data streams. 
             Using ILM, you can automatically roll over indices, shrink them and delete them.
             
-            Index life cycle management is an Elastic only feature. However, Opensearch has a similar 
-            feature, called Index State Management. At this point we do not support this. But pull 
-            requests are welcome for this of course.
+            Elasticsearch uses ILM. OpenSearch uses Index State Management
+            (ISM). The OpenSearch example below rolls over backing indexes,
+            keeps them read-only for 30 days after rollover, then deletes them.
             
             For a full overview of ILM see the Elastic documentation for this.
         """.trimMargin()
@@ -58,8 +58,51 @@ val dataStreamsMd = sourceGitRepository.md {
                 }
             }
         }
+
+        example(runExample = false) {
+            client.putIsmPolicy("logs-rollover") {
+                description = "Rotate logs and expire rolled indexes after 30 days"
+                defaultState = "write"
+                template("my-logs", priority = 300)
+                state("write") {
+                    rollover(minIndexAge = "1d", minPrimaryShardSize = "20gb")
+                    transitionTo("retained")
+                }
+                state("retained") {
+                    readOnly()
+                    transitionTo("expired", minRolloverAge = "30d")
+                }
+                state("expired") { delete() }
+            }
+        }
     }
 
+    section("Inspect and manage OpenSearch policies") {
+        +"""
+            `explainIsm` reports the policy, state, and failed action or step
+            for each matching index. Use `showPolicy = true` to read the
+            definition the index is running. `getIsmPolicy` reads the latest
+            stored definition and its optimistic update revision.
+
+            Attach a policy to an existing index with `attachIsmPolicy`.
+            `changeIsmPolicy` queues an update to an already-managed index.
+            `detachIsmPolicy` removes the policy and keeps the index and its
+            documents. Inspect `failedIndices` on these responses, because an
+            accepted HTTP request can still contain index-level failures.
+        """.trimIndent()
+        example(runExample = false) {
+            val backing = client.getDataStreams("my-logs")
+                .dataStreams.single().indices.last().name
+            val status = client.explainIsm(backing, showPolicy = true)
+                .indexes[backing]
+            if (status?.action?.failed == true) {
+                // Fix the underlying cause before retrying the action.
+                println(status.info)
+                val result = client.retryIsmIndex(backing)
+                println(result.failedIndices)
+            }
+        }
+    }
 
     section("Index Templates") {
         +"""
@@ -100,8 +143,36 @@ val dataStreamsMd = sourceGitRepository.md {
             }
 
             client.createDataStream("my-logs")
+
+            val stream = client.getDataStreams("my-logs").dataStreams.single()
+            println(stream.indices.last().name)
         }
         cleanup(client)
+    }
+
+    section("Rollover and document readback") {
+        +"""
+            Use `getDataStreams` to enumerate the backing indexes in generation
+            order. The last index is the current write index. Use `rollover` to
+            create a new write index on demand.
+
+            After a write with an unknown outcome, use real-time multi-get on
+            the candidate backing indexes and compare the stored source. Only
+            treat absence as definitive once the original write can no longer
+            complete. A document ID is unique within one backing index.
+        """.trimIndent()
+        example(runExample = false) {
+            client.rollover("my-logs")
+            val stream = client.getDataStreams("my-logs").dataStreams.single()
+            client.mGet(realtime = true) {
+                stream.indices.forEach { backing ->
+                    doc {
+                        index = backing.name
+                        id = "my-log-id"
+                    }
+                }
+            }
+        }
     }
 }
 

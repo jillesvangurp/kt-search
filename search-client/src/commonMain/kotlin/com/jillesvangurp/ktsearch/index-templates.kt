@@ -4,7 +4,10 @@ package com.jillesvangurp.ktsearch
 
 import com.jillesvangurp.jsondsl.JsonDsl
 import com.jillesvangurp.jsondsl.json
+import com.jillesvangurp.jsondsl.withJsonDsl
 import com.jillesvangurp.searchdsls.mappingdsl.IndexSettingsAndMappingsDSL
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
 class ComponentTemplate: JsonDsl() {
@@ -33,6 +36,19 @@ class IndexTemplate: JsonDsl() {
     var priority by property("priority",defaultValue = 300)
     var meta by property<Map<String,String>>(customPropertyName = "_meta")
 
+    /** Configure inline mappings, settings and aliases for this template. */
+    fun template(block: IndexSettingsAndMappingsDSL.() -> Unit) {
+        this["template"] = IndexSettingsAndMappingsDSL().apply(block)
+    }
+
+    /** Mark this as a data stream template, optionally naming its timestamp field on OpenSearch. */
+    fun dataStream(timestampField: String? = null) {
+        dataStream = withJsonDsl {
+            if (timestampField != null) {
+                this["timestamp_field"] = withJsonDsl { this["name"] = timestampField }
+            }
+        }
+    }
 }
 
 suspend fun SearchClient.createIndexTemplate(templateId: String, block: IndexTemplate.() -> Unit): JsonObject {
@@ -72,3 +88,49 @@ suspend fun SearchClient.deleteDataStream(name: String): JsonObject {
         path("_data_stream", name)
     }.parseJsonObject()
 }
+
+/** Data streams returned by [getDataStreams]. */
+@Serializable
+data class DataStreamsResponse(
+    @SerialName("data_streams") val dataStreams: List<DataStream>,
+)
+
+/** Data stream metadata, with the current write index last in [indices]. */
+@Serializable
+data class DataStream(
+    val name: String,
+    val generation: Long,
+    val indices: List<BackingIndex>,
+    @SerialName("timestamp_field") val timestampField: TimestampField,
+) {
+    @Serializable
+    data class BackingIndex(
+        @SerialName("index_name") val name: String,
+        @SerialName("index_uuid") val uuid: String,
+    )
+
+    @Serializable
+    data class TimestampField(val name: String)
+}
+
+/** Fetch data stream metadata. Omit [name] to list all visible data streams. */
+suspend fun SearchClient.getDataStreams(name: String? = null): DataStreamsResponse =
+    restClient.get {
+        path("_data_stream", name)
+    }.parse(DataStreamsResponse.serializer(), json)
+
+/** Result of rolling over the current write index of a data stream or alias. */
+@Serializable
+data class RolloverResponse(
+    val acknowledged: Boolean,
+    @SerialName("shards_acknowledged") val shardsAcknowledged: Boolean,
+    @SerialName("old_index") val oldIndex: String,
+    @SerialName("new_index") val newIndex: String,
+    @SerialName("rolled_over") val rolledOver: Boolean,
+)
+
+/** Create a new write index for [target] unconditionally. */
+suspend fun SearchClient.rollover(target: String): RolloverResponse =
+    restClient.post {
+        path(target, "_rollover")
+    }.parse(RolloverResponse.serializer(), json)

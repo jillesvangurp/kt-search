@@ -331,6 +331,11 @@ class IndexSettingsAndMappingsDSL(private val generateMetaFields: Boolean = fals
     private var settings by property<IndexSettings>()
     private var mappings by property<JsonDsl>()
 
+    /** Declare aliases with default options. */
+    fun aliases(vararg names: String) {
+        this["aliases"] = names.associateWith { JsonDsl() }
+    }
+
     fun settings(block: IndexSettings.() -> Unit) {
         val settingsMap = IndexSettings()
         block.invoke(settingsMap)
