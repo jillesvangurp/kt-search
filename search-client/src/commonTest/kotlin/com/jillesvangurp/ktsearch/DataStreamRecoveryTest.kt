@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 class DataStreamRecoveryTest : SearchTestBase() {
@@ -94,10 +95,53 @@ class DataStreamRecoveryTest : SearchTestBase() {
                 client.search(alias) { }.searchHits.map { it.id }.toSet() shouldBe setOf("stable-id", "second-id")
                 eventually(120.seconds) {
                     after.indices.map { client.getAppliedIsmPolicy(it.name) } shouldBe listOf(policy, policy)
+                    val oldest = after.indices.first().name
+                    val status = client.explainIsm(oldest, showPolicy = true).indexes[oldest]
+                    status?.policyId shouldBe policy
+                    status?.enabled shouldBe true
+                    status?.policy?.get("policy_id")?.jsonPrimitive?.content shouldBe policy
                 }
             } finally {
                 runCatching { client.deleteDataStream(stream) }
                 client.deleteIndexTemplate(template)
+                client.deleteIsmPolicy(policy)
+            }
+        }
+    }
+
+    @Test
+    fun existingIndexCanBeAttachedToAndDetachedFromRetention() = coRun {
+        onlyOn("Exercises the OpenSearch ISM index actions", OS3) {
+            val index = randomIndexName()
+            val policy = "$index-policy"
+            client.putIsmPolicy(policy) {
+                description = "Retain existing indexes before expiration"
+                defaultState = "retained"
+                state("retained") {
+                    readOnly()
+                    replicaCount(0)
+                    forceMerge(1)
+                    transitionTo("expired", minIndexAge = "30d")
+                }
+                state("expired") { delete() }
+            }
+            try {
+                client.createIndex(index, TestDocument.mapping)
+                val attached = client.attachIsmPolicy(index, policy)
+                attached.updatedIndices shouldBe 1
+                attached.failures shouldBe false
+
+                val rejected = client.attachIsmPolicy(index, policy)
+                rejected.failures shouldBe true
+                rejected.failedIndices.single().indexName shouldBe index
+
+                val detached = client.detachIsmPolicy(index)
+                detached.updatedIndices shouldBe 1
+                detached.failures shouldBe false
+                client.getAppliedIsmPolicy(index) shouldBe null
+                client.search(index) { }.total shouldBe 0L
+            } finally {
+                runCatching { client.deleteIndex(index) }
                 client.deleteIsmPolicy(policy)
             }
         }
